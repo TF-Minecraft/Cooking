@@ -40,6 +40,7 @@ import net.tfminecraft.cooking.Cooking;
 public final class HusbandryLeashListener implements Listener {
 
     private static final double HITCH_SEARCH_RADIUS = 12.0;
+    private static final double HITCH_ATTACH_RADIUS = 7.0;
 
     static boolean isAllowedLeashInteract(Player player, LivingEntity living, EquipmentSlot hand) {
         if (player.isSneaking()) {
@@ -74,7 +75,9 @@ public final class HusbandryLeashListener implements Listener {
         if (!HusbandryOwnershipService.hasAnyOwner(living.getUniqueId())) {
             return;
         }
-        if (living.isLeashed() && !canBypassTiedProtection(event.getPlayer(), living)) {
+        if (living.isLeashed()
+                && !event.getPlayer().equals(living.getLeashHolder())
+                && !canBypassTiedProtection(event.getPlayer(), living)) {
             event.setCancelled(true);
         }
     }
@@ -100,8 +103,8 @@ public final class HusbandryLeashListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        // Right-clicking a hitch while leading another mob attaches that mob instead of untieing existing ones.
-        if (isLeadingAnyMob(player)) {
+        // Right-clicking a hitch while leading a mob within vanilla's attach range attaches it instead of untieing.
+        if (hasAttachableLedEntity(player, hitch)) {
             return;
         }
         for (LivingEntity animal : tiedOwnedAnimals(hitch)) {
@@ -191,7 +194,7 @@ public final class HusbandryLeashListener implements Listener {
             return;
         }
         Player actor = event.getPlayer();
-        if (isLeadingAnyMob(actor)) {
+        if (hasAttachableLedEntity(actor, hitch)) {
             return;
         }
         logHitchUntie("UNTIE_HITCH", actor, hitch);
@@ -240,8 +243,8 @@ public final class HusbandryLeashListener implements Listener {
         return HusbandryOwnershipService.isStaff(actor) ? " staff=true" : "";
     }
 
-    private static boolean isLeadingAnyMob(Player player) {
-        for (Entity nearby : player.getNearbyEntities(HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS)) {
+    private static boolean hasAttachableLedEntity(Player player, LeashHitch hitch) {
+        for (Entity nearby : hitch.getNearbyEntities(HITCH_ATTACH_RADIUS, HITCH_ATTACH_RADIUS, HITCH_ATTACH_RADIUS)) {
             if (nearby instanceof io.papermc.paper.entity.Leashable leashable
                     && leashable.isLeashed()
                     && player.equals(leashable.getLeashHolder())) {

@@ -60,9 +60,12 @@ class HusbandryLeashListenerTest {
     private String previousBridgeClass;
     private Logger testLogger;
     private List<String> logs;
+    private World world;
 
     @BeforeEach
     void setUp() {
+        world = mock(World.class);
+        when(world.getName()).thenReturn("TFMC_Map");
         previousPlugin = Cooking.plugin;
         previousBridgeClass = HusbandryLeashBridge.serviceClass;
         Cooking.plugin = mock(Cooking.class);
@@ -290,15 +293,22 @@ class HusbandryLeashListenerTest {
             assertEquals(1, logs.size());
             assertTrue(logs.get(0).contains("UNTIE_FENCE_BREAK"));
 
-            // Leading another mob and right-clicking the hitch attaches it without cancelling or logging UNTIE_HITCH.
+            // Leading another mob within vanilla's 7-block hitch attach radius attaches it without cancelling or logging.
             FakeBloodBridge.allow = false;
             Cow ledCow = animal(Cow.class, EntityType.COW, null, true, stranger);
-            when(stranger.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(ledCow));
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(ledCow));
             var attachClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
             listener.protectHitchInteract(attachClick);
             assertFalse(attachClick.isCancelled());
             listener.auditHitchInteract(attachClick);
             assertEquals(1, logs.size());
+
+            // Non-owner tying an owned animal they are currently holding to a fence hitch is allowed.
+            UUID cowId = ledCow.getUniqueId();
+            ownedByOther(ownership, cowId, stranger);
+            var hitchOwnLed = new PlayerLeashEntityEvent(ledCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(hitchOwnLed);
+            assertFalse(hitchOwnLed.isCancelled());
         }
     }
 
@@ -358,7 +368,7 @@ class HusbandryLeashListenerTest {
             listener.auditUnleash(new PlayerUnleashEntityEvent(ownedHorse, stranger, EquipmentSlot.HAND));
 
             // Hitch interact & break audit for non-owner and owner (owner skipped)
-            when(stranger.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(wildCow));
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(wildCow));
             listener.protectHitchInteract(new PlayerInteractEntityEvent(owner, hitch, EquipmentSlot.HAND));
             listener.auditHitchInteract(new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND));
             listener.auditHitchBreak(new HangingBreakByEntityEvent(hitch, stranger, HangingBreakEvent.RemoveCause.ENTITY));
@@ -402,7 +412,7 @@ class HusbandryLeashListenerTest {
         return player;
     }
 
-    private static <T extends LivingEntity> T animal(
+    private <T extends LivingEntity> T animal(
             Class<T> type,
             EntityType entityType,
             String customName,
@@ -423,9 +433,7 @@ class HusbandryLeashListenerTest {
         return entity;
     }
 
-    private static Location location(String worldName, int x, int y, int z) {
-        World world = mock(World.class);
-        when(world.getName()).thenReturn(worldName);
+    private Location location(String worldName, int x, int y, int z) {
         return new Location(world, x, y, z);
     }
 }
