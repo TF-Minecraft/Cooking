@@ -70,9 +70,13 @@ public final class HusbandryMountListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void protectInteract(org.bukkit.event.player.PlayerInteractEntityEvent event) {
         if (event.getRightClicked() instanceof org.bukkit.entity.Tameable
-                && HusbandryOwnershipService.hasAnyOwner(event.getRightClicked().getUniqueId())
-                && !HusbandryOwnershipService.isOwner(event.getPlayer(), event.getRightClicked().getUniqueId())
-                && !HusbandryOwnershipService.isStaff(event.getPlayer())) event.setCancelled(true);
+                && event.getRightClicked() instanceof LivingEntity living
+                && HusbandryOwnershipService.hasAnyOwner(living.getUniqueId())
+                && !HusbandryOwnershipService.isOwner(event.getPlayer(), living.getUniqueId())
+                && !HusbandryOwnershipService.isStaff(event.getPlayer())
+                && !HusbandryLeashListener.isAllowedLeashInteract(event.getPlayer(), living, event.getHand())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
