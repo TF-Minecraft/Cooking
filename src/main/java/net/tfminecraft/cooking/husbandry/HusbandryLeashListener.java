@@ -249,7 +249,9 @@ public final class HusbandryLeashListener implements Listener {
             return false;
         }
         for (Entity nearby : player.getNearbyEntities(HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS)) {
-            if (nearby instanceof LivingEntity living && living.isLeashed() && player.equals(living.getLeashHolder())) {
+            if (nearby instanceof io.papermc.paper.entity.Leashable leashable
+                    && leashable.isLeashed()
+                    && player.equals(leashable.getLeashHolder())) {
                 return true;
             }
         }
