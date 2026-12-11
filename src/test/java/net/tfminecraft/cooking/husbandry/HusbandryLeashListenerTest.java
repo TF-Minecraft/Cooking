@@ -307,6 +307,74 @@ class HusbandryLeashListenerTest {
         HusbandryLeashBridge.serviceClass = "net.tfminecraft.magic.blood.NoSuchClass";
         assertFalse(HusbandryLeashBridge.canStealLeashed(mock(Player.class), mock(Horse.class)));
         assertFalse(HusbandryLeashBridge.canStealLeashed(null, mock(Horse.class)));
+        assertFalse(HusbandryLeashBridge.canStealLeashed(mock(Player.class), null));
+    }
+
+    @Test
+    void coversNonLivingUnownedAndHitchAuditPaths() {
+        HusbandryLeashListener listener = new HusbandryLeashListener();
+        Player stranger = player("Stranger", Material.LEAD, Material.AIR, false);
+        Player owner = player("Owner", Material.LEAD, Material.AIR, false);
+        org.bukkit.entity.Boat boat = mock(org.bukkit.entity.Boat.class);
+        Cow wildCow = animal(Cow.class, EntityType.COW, null, false, null);
+        Horse ownedHorse = animal(Horse.class, EntityType.HORSE, null, false, null);
+        LeashHitch hitch = mock(LeashHitch.class);
+        Location hitchLoc = location("TFMC_Map", 5, 64, 5);
+        when(hitch.getType()).thenReturn(EntityType.LEASH_KNOT);
+        when(hitch.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(hitch.getLocation()).thenReturn(hitchLoc);
+        when(hitch.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(ownedHorse));
+        UUID horseId = ownedHorse.getUniqueId();
+        UUID wildId = wildCow.getUniqueId();
+        UUID ownerAcc = UUID.randomUUID();
+        UUID ownerChar = UUID.randomUUID();
+        List<HusbandryOwner> owners = List.of(new HusbandryOwner(horseId, ownerAcc, ownerChar, "owner"));
+
+        try (MockedStatic<HusbandryOwnershipService> ownership = mockStatic(HusbandryOwnershipService.class)) {
+            ownedByOther(ownership, horseId, stranger);
+            ownership.when(() -> HusbandryOwnershipService.isOwner(owner, horseId)).thenReturn(true);
+            ownership.when(() -> HusbandryOwnershipService.hasAnyOwner(wildId)).thenReturn(false);
+            ownership.when(() -> HusbandryOwnershipService.listOwners(horseId)).thenReturn(owners);
+
+            // Non-LivingEntity and unowned early exits
+            listener.protectLeash(new PlayerLeashEntityEvent(boat, stranger, stranger, EquipmentSlot.HAND));
+            listener.protectLeash(new PlayerLeashEntityEvent(wildCow, stranger, stranger, EquipmentSlot.HAND));
+            listener.protectUnleash(new PlayerUnleashEntityEvent(boat, stranger, EquipmentSlot.HAND));
+            listener.protectUnleash(new PlayerUnleashEntityEvent(wildCow, stranger, EquipmentSlot.HAND));
+            listener.protectHitchInteract(new PlayerInteractEntityEvent(stranger, wildCow, EquipmentSlot.HAND));
+            listener.protectHitchBreak(new HangingBreakByEntityEvent(mock(org.bukkit.entity.Painting.class), stranger, HangingBreakEvent.RemoveCause.ENTITY));
+            listener.protectHitchBreak(new HangingBreakByEntityEvent(hitch, boat, HangingBreakEvent.RemoveCause.ENTITY));
+            listener.auditLeash(new PlayerLeashEntityEvent(boat, stranger, stranger, EquipmentSlot.HAND));
+            listener.auditUnleash(new EntityUnleashEvent(boat, EntityUnleashEvent.UnleashReason.UNKNOWN));
+            listener.auditUnleash(new EntityUnleashEvent(wildCow, EntityUnleashEvent.UnleashReason.UNKNOWN));
+            listener.auditUnleash(new EntityUnleashEvent(ownedHorse, EntityUnleashEvent.UnleashReason.HOLDER_GONE));
+            listener.auditHitchInteract(new PlayerInteractEntityEvent(stranger, wildCow, EquipmentSlot.HAND));
+            listener.auditHitchBreak(new HangingBreakByEntityEvent(mock(org.bukkit.entity.Painting.class), stranger, HangingBreakEvent.RemoveCause.ENTITY));
+
+            // PlayerUnleashEntityEvent with null holder (unleashed before audit) + non-player holder audit
+            listener.auditUnleash(new PlayerUnleashEntityEvent(ownedHorse, stranger, EquipmentSlot.HAND));
+            when(ownedHorse.isLeashed()).thenReturn(true);
+            doReturn(hitch).when(ownedHorse).getLeashHolder();
+            listener.auditUnleash(new PlayerUnleashEntityEvent(ownedHorse, stranger, EquipmentSlot.HAND));
+
+            // Hitch interact & break audit for non-owner and owner (owner skipped)
+            when(stranger.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(wildCow));
+            listener.protectHitchInteract(new PlayerInteractEntityEvent(owner, hitch, EquipmentSlot.HAND));
+            listener.auditHitchInteract(new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND));
+            listener.auditHitchBreak(new HangingBreakByEntityEvent(hitch, stranger, HangingBreakEvent.RemoveCause.ENTITY));
+            listener.auditHitchBreak(new HangingBreakByEntityEvent(hitch, owner, HangingBreakEvent.RemoveCause.ENTITY));
+            assertEquals(4, logs.size());
+            assertTrue(logs.get(1).contains("LEASH_KNOT"));
+            assertTrue(logs.get(1).contains(ownerAcc + "/" + ownerChar));
+        }
+
+        // Fallback logger when Cooking.plugin is null
+        Cooking.plugin = null;
+        try (MockedStatic<HusbandryOwnershipService> ownership = mockStatic(HusbandryOwnershipService.class)) {
+            ownedByOther(ownership, horseId, stranger);
+            ownership.when(() -> HusbandryOwnershipService.listOwners(horseId)).thenReturn(owners);
+            listener.auditLeash(new PlayerLeashEntityEvent(ownedHorse, stranger, stranger, EquipmentSlot.HAND));
+        }
     }
 
     private static void ownedByOther(

@@ -42,7 +42,7 @@ public final class HusbandryLeashListener implements Listener {
     private static final double HITCH_SEARCH_RADIUS = 12.0;
 
     static boolean isAllowedLeashInteract(Player player, LivingEntity living, EquipmentSlot hand) {
-        if (player == null || living == null || hand == null || player.isSneaking()) {
+        if (player.isSneaking()) {
             return false;
         }
         if (living.isLeashed()) {
@@ -55,9 +55,6 @@ public final class HusbandryLeashListener implements Listener {
     }
 
     static boolean canBypassTiedProtection(Player player, LivingEntity animal) {
-        if (player == null || animal == null) {
-            return false;
-        }
         UUID id = animal.getUniqueId();
         return HusbandryOwnershipService.isOwner(player, id)
                 || HusbandryOwnershipService.isStaff(player)
@@ -66,7 +63,7 @@ public final class HusbandryLeashListener implements Listener {
 
     private static boolean isLead(Player player, EquipmentSlot hand) {
         ItemStack item = player.getInventory().getItem(hand);
-        return item != null && item.getType() == Material.LEAD;
+        return item.getType() == Material.LEAD;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -235,8 +232,7 @@ public final class HusbandryLeashListener implements Listener {
     }
 
     private static boolean isNonOwnerAction(Player actor, UUID animalId) {
-        return actor != null
-                && HusbandryOwnershipService.hasAnyOwner(animalId)
+        return HusbandryOwnershipService.hasAnyOwner(animalId)
                 && !HusbandryOwnershipService.isOwner(actor, animalId);
     }
 
@@ -245,9 +241,6 @@ public final class HusbandryLeashListener implements Listener {
     }
 
     private static boolean isLeadingAnyMob(Player player) {
-        if (player == null) {
-            return false;
-        }
         for (Entity nearby : player.getNearbyEntities(HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS)) {
             if (nearby instanceof io.papermc.paper.entity.Leashable leashable
                     && leashable.isLeashed()
@@ -260,9 +253,6 @@ public final class HusbandryLeashListener implements Listener {
 
     private static List<LeashHitch> hitchesOnBlock(Block block) {
         List<LeashHitch> hitches = new ArrayList<>();
-        if (block == null || block.getWorld() == null) {
-            return hitches;
-        }
         Location center = block.getLocation().clone().add(0.5, 0.5, 0.5);
         for (Entity nearby : block.getWorld().getNearbyEntities(center, 0.75, 0.75, 0.75)) {
             if (nearby instanceof LeashHitch hitch && block.equals(hitch.getLocation().getBlock())) {
@@ -296,8 +286,7 @@ public final class HusbandryLeashListener implements Listener {
     }
 
     private static Logger logger() {
-        Logger pluginLogger = Cooking.plugin == null ? null : Cooking.plugin.getLogger();
-        return pluginLogger != null ? pluginLogger : Bukkit.getLogger();
+        return Cooking.plugin != null ? Cooking.plugin.getLogger() : Logger.getLogger("Cooking");
     }
 
     private static String formatPlayer(Player player) {
@@ -322,18 +311,12 @@ public final class HusbandryLeashListener implements Listener {
 
     private static String formatOwners(UUID animalId) {
         List<HusbandryOwner> owners = HusbandryOwnershipService.listOwners(animalId);
-        if (owners.isEmpty()) {
-            return "none";
-        }
         return owners.stream()
                 .map(o -> o.characterUuid() != null ? o.playerUuid() + "/" + o.characterUuid() : String.valueOf(o.playerUuid()))
                 .collect(Collectors.joining(","));
     }
 
     private static String formatLocation(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
-            return "unknown";
-        }
         return loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ();
     }
 }
