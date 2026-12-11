@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LeashHitch;
 import org.bukkit.entity.LivingEntity;
@@ -17,6 +18,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityUnleashEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
@@ -101,6 +103,10 @@ public final class HusbandryLeashListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        // Right-clicking a hitch while leading another mob attaches that mob instead of untieing existing ones.
+        if (isLeadingAnyMob(player)) {
+            return;
+        }
         for (LivingEntity animal : tiedOwnedAnimals(hitch)) {
             if (!canBypassTiedProtection(player, animal)) {
                 event.setCancelled(true);
@@ -126,6 +132,19 @@ public final class HusbandryLeashListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void protectFenceBreak(BlockBreakEvent event) {
+        Player actor = event.getPlayer();
+        for (LeashHitch hitch : hitchesOnBlock(event.getBlock())) {
+            for (LivingEntity animal : tiedOwnedAnimals(hitch)) {
+                if (!canBypassTiedProtection(actor, animal)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void auditLeash(PlayerLeashEntityEvent event) {
         if (!(event.getEntity() instanceof LivingEntity living)) {
@@ -137,6 +156,7 @@ public final class HusbandryLeashListener implements Listener {
             return;
         }
         logger().info("[Cooking] Husbandry leash LEASH: actor=" + formatPlayer(actor)
+                + staffTag(actor)
                 + " holder=" + formatHolder(event.getLeashHolder())
                 + " wasLeashed=" + living.isLeashed()
                 + " animal=" + formatAnimal(living)
@@ -161,6 +181,7 @@ public final class HusbandryLeashListener implements Listener {
             return;
         }
         logger().info("[Cooking] Husbandry leash UNLEASH(" + event.getReason() + "): actor=" + formatPlayer(actor)
+                + staffTag(actor)
                 + " holder=" + formatHolder(holder)
                 + " animal=" + formatAnimal(living)
                 + " owners=" + formatOwners(id)
@@ -172,7 +193,11 @@ public final class HusbandryLeashListener implements Listener {
         if (!(event.getRightClicked() instanceof LeashHitch hitch)) {
             return;
         }
-        logHitchUntie(event.getPlayer(), hitch);
+        Player actor = event.getPlayer();
+        if (isLeadingAnyMob(actor)) {
+            return;
+        }
+        logHitchUntie("UNTIE_HITCH", actor, hitch);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -182,17 +207,26 @@ public final class HusbandryLeashListener implements Listener {
         }
         Player actor = resolvePlayer(event.getRemover());
         if (actor != null) {
-            logHitchUntie(actor, hitch);
+            logHitchUntie("UNTIE_HITCH", actor, hitch);
         }
     }
 
-    private static void logHitchUntie(Player actor, LeashHitch hitch) {
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void auditFenceBreak(BlockBreakEvent event) {
+        Player actor = event.getPlayer();
+        for (LeashHitch hitch : hitchesOnBlock(event.getBlock())) {
+            logHitchUntie("UNTIE_FENCE_BREAK", actor, hitch);
+        }
+    }
+
+    private static void logHitchUntie(String action, Player actor, LeashHitch hitch) {
         for (LivingEntity animal : tiedOwnedAnimals(hitch)) {
             UUID id = animal.getUniqueId();
             if (!isNonOwnerAction(actor, id)) {
                 continue;
             }
-            logger().info("[Cooking] Husbandry leash UNTIE_HITCH: actor=" + formatPlayer(actor)
+            logger().info("[Cooking] Husbandry leash " + action + ": actor=" + formatPlayer(actor)
+                    + staffTag(actor)
                     + " hitch=" + formatLocation(hitch.getLocation())
                     + " animal=" + formatAnimal(animal)
                     + " owners=" + formatOwners(id)
@@ -203,8 +237,37 @@ public final class HusbandryLeashListener implements Listener {
     private static boolean isNonOwnerAction(Player actor, UUID animalId) {
         return actor != null
                 && HusbandryOwnershipService.hasAnyOwner(animalId)
-                && !HusbandryOwnershipService.isOwner(actor, animalId)
-                && !HusbandryOwnershipService.isStaff(actor);
+                && !HusbandryOwnershipService.isOwner(actor, animalId);
+    }
+
+    private static String staffTag(Player actor) {
+        return HusbandryOwnershipService.isStaff(actor) ? " staff=true" : "";
+    }
+
+    private static boolean isLeadingAnyMob(Player player) {
+        if (player == null) {
+            return false;
+        }
+        for (Entity nearby : player.getNearbyEntities(HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS, HITCH_SEARCH_RADIUS)) {
+            if (nearby instanceof LivingEntity living && living.isLeashed() && player.equals(living.getLeashHolder())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<LeashHitch> hitchesOnBlock(Block block) {
+        List<LeashHitch> hitches = new ArrayList<>();
+        if (block == null || block.getWorld() == null) {
+            return hitches;
+        }
+        Location center = block.getLocation().clone().add(0.5, 0.5, 0.5);
+        for (Entity nearby : block.getWorld().getNearbyEntities(center, 0.75, 0.75, 0.75)) {
+            if (nearby instanceof LeashHitch hitch && block.equals(hitch.getLocation().getBlock())) {
+                hitches.add(hitch);
+            }
+        }
+        return hitches;
     }
 
     private static List<LivingEntity> tiedOwnedAnimals(LeashHitch hitch) {

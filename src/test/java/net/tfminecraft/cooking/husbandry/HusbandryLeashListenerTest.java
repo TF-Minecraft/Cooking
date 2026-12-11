@@ -18,6 +18,7 @@ import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Donkey;
@@ -27,6 +28,7 @@ import org.bukkit.entity.LeashHitch;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityUnleashEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
@@ -236,11 +238,67 @@ class HusbandryLeashListenerTest {
             assertTrue(logs.get(1).contains("UNLEASH(DISTANCE)"));
             assertTrue(logs.get(1).contains("Viper"));
 
-            // Owner, staff, and unowned animals do not spam the audit log.
+            // Owner and unowned animals do not spam the audit log; staff non-owner actions ARE audited.
             listener.auditLeash(new PlayerLeashEntityEvent(horse, owner, owner, EquipmentSlot.HAND));
-            listener.auditLeash(new PlayerLeashEntityEvent(horse, staff, staff, EquipmentSlot.HAND));
             listener.auditLeash(new PlayerLeashEntityEvent(wildCow, stranger, stranger, EquipmentSlot.HAND));
             assertEquals(2, logs.size());
+            listener.auditLeash(new PlayerLeashEntityEvent(horse, staff, staff, EquipmentSlot.HAND));
+            assertEquals(3, logs.size());
+            assertTrue(logs.get(2).contains("staff=true"));
+        }
+    }
+
+    @Test
+    void fenceBreakProtectedAndAuditedAndLeadingAnotherMobDoesNotFalseUntie() {
+        Player stranger = player("Stranger", Material.AIR, Material.AIR, false);
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("TFMC_Map");
+        Block fence = mock(Block.class);
+        Location blockLoc = new Location(world, 10, 64, 20);
+        when(fence.getWorld()).thenReturn(world);
+        when(fence.getLocation()).thenReturn(blockLoc);
+
+        LeashHitch hitch = mock(LeashHitch.class);
+        Location hitchLoc = mock(Location.class);
+        when(hitchLoc.getBlock()).thenReturn(fence);
+        when(hitchLoc.getWorld()).thenReturn(world);
+        when(hitchLoc.getBlockX()).thenReturn(10);
+        when(hitchLoc.getBlockY()).thenReturn(64);
+        when(hitchLoc.getBlockZ()).thenReturn(20);
+        when(hitch.getLocation()).thenReturn(hitchLoc);
+
+        Horse tiedHorse = animal(Horse.class, EntityType.HORSE, "Mare", true, hitch);
+        when(hitch.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(tiedHorse));
+        when(world.getNearbyEntities(blockLoc.clone().add(0.5, 0.5, 0.5), 0.75, 0.75, 0.75)).thenReturn(List.of(hitch));
+
+        HusbandryLeashListener listener = new HusbandryLeashListener();
+        UUID horseId = tiedHorse.getUniqueId();
+        try (MockedStatic<HusbandryOwnershipService> ownership = mockStatic(HusbandryOwnershipService.class)) {
+            ownedByOther(ownership, horseId, stranger);
+            ownership.when(() -> HusbandryOwnershipService.listOwners(horseId)).thenReturn(List.of());
+
+            var breakFence = new BlockBreakEvent(fence, stranger);
+            listener.protectFenceBreak(breakFence);
+            assertTrue(breakFence.isCancelled());
+
+            // Blood Magic eligibility allows breaking the fence and logs UNTIE_FENCE_BREAK.
+            FakeBloodBridge.allow = true;
+            var bloodFence = new BlockBreakEvent(fence, stranger);
+            listener.protectFenceBreak(bloodFence);
+            assertFalse(bloodFence.isCancelled());
+            listener.auditFenceBreak(bloodFence);
+            assertEquals(1, logs.size());
+            assertTrue(logs.get(0).contains("UNTIE_FENCE_BREAK"));
+
+            // Leading another mob and right-clicking the hitch attaches it without cancelling or logging UNTIE_HITCH.
+            FakeBloodBridge.allow = false;
+            Cow ledCow = animal(Cow.class, EntityType.COW, null, true, stranger);
+            when(stranger.getNearbyEntities(12.0, 12.0, 12.0)).thenReturn(List.of(ledCow));
+            var attachClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(attachClick);
+            assertFalse(attachClick.isCancelled());
+            listener.auditHitchInteract(attachClick);
+            assertEquals(1, logs.size());
         }
     }
 
