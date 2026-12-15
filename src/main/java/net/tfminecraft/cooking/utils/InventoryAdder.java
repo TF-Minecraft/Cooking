@@ -52,6 +52,22 @@ public class InventoryAdder {
         return false;
     }
 
+    /** True when the player holds a food of the same kind, whatever its quality or age, with room for more. */
+    public static boolean hasStackOfKind(Player p, ItemStack food) {
+        FoodItem kind = FoodItem.fromItem(food);
+        if (kind == null) return false;
+        PlayerInventory inv = p.getInventory();
+        for (int slot = 0; slot < inv.getSize(); slot++) {
+            ItemStack cur = inv.getItem(slot);
+            // As in room(), compare the material and amount before reading the food data.
+            if (cur == null || cur.getType() != food.getType()) continue;
+            if (cur.getAmount() >= Math.min(cur.getMaxStackSize(), inv.getMaxStackSize())) continue;
+            FoodItem held = FoodItem.fromItem(cur);
+            if (held != null && sameKind(kind, held)) return true;
+        }
+        return false;
+    }
+
     private static int room(PlayerInventory inv, FoodItem fIn, ItemStack in, ItemStack cur) {
         // Equal foods share a material; checking it first keeps per-tick pickup attempts cheap.
         if (cur == null || cur.getType() != in.getType()) return 0;
@@ -65,13 +81,17 @@ public class InventoryAdder {
         return Math.min(cur.getMaxStackSize(), inv.getMaxStackSize()) - cur.getAmount();
     }
 
-    public static boolean equalsFood(FoodItem a, FoodItem b) {
+    private static boolean sameKind(FoodItem a, FoodItem b) {
         if (!a.getCategory().equals(b.getCategory())) return false;
         if (!a.getId().equals(b.getId())) return false;
         // Don't stack different origins (Carrot vs Potato, etc.)
         String originA = a.getOrigin();
         String originB = b.getOrigin();
-        if (originA == null ? originB != null : !originA.equalsIgnoreCase(originB)) return false;
+        return originA == null ? originB == null : originA.equalsIgnoreCase(originB);
+    }
+
+    public static boolean equalsFood(FoodItem a, FoodItem b) {
+        if (!sameKind(a, b)) return false;
         if (a.getQualityMin() != b.getQualityMin()) return false;
         if (a.getTagTracks().size() != b.getTagTracks().size()) return false;
         if (!a.sameTags(b)) return false;
