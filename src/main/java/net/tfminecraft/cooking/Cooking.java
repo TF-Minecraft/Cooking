@@ -311,6 +311,7 @@ public class Cooking extends JavaPlugin {
 
     public void reloadAll() {
         ItemRef.clearCache();
+        ConversionManager.clearGroundSamples();
         loadConfigs();
         if (ItemScanService.get() != null) {
             // Food skipped as unchanged must be looked at again with the new config.

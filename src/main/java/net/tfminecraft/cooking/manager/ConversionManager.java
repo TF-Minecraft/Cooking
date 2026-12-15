@@ -46,7 +46,12 @@ public class ConversionManager implements Listener {
      * What each ground item a full inventory refused would become (empty when it is no food). Attempts
      * repeat every tick, so the conversion is worked out once per item. Only its kind is used.
      */
-    private final Map<Item, ItemStack> groundSamples = new WeakHashMap<>();
+    private static final Map<Item, ItemStack> groundSamples = new WeakHashMap<>();
+
+    /** Forgets what ground items would become; run when the configs reload. */
+    public static void clearGroundSamples() {
+        groundSamples.clear();
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
@@ -270,7 +275,7 @@ public class ConversionManager implements Listener {
      * True when a plain ground item becomes a food the player has room for at some quality. The pickup
      * then rolls the real quality once: what doesn't match stays on the ground as food.
      */
-    private boolean mayStackOnceConverted(Player player, Item entity, ItemStack item) {
+    private static boolean mayStackOnceConverted(Player player, Item entity, ItemStack item) {
         if (FoodItem.fromItem(item) != null) return false;
         ItemStack sample = groundSamples.computeIfAbsent(entity, key -> {
             ItemStack food = convert(player, item);

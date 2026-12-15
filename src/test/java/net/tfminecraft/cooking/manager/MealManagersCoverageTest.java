@@ -419,6 +419,16 @@ public class MealManagersCoverageTest {
         conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, wheat, 2));
         verify(wheat, never()).remove(); verify(wheat, never()).setItemStack(any());
 
+        // A reload can add a conversion for an item already refused.
+        Item beef = mock(Item.class); when(beef.getItemStack()).thenReturn(new ItemStack(Material.BEEF));
+        String mapping = ConversionLoader.conversions.remove("v.beef");
+        inventory.setItem(4, pickupOutput.clone());
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef, never()).remove();
+        ConversionLoader.conversions.put("v.beef", mapping);
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef, never()).remove();
+        ConversionManager.clearGroundSamples();
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef).remove();
+
         ItemStack full = pickupOutput.clone(); full.setAmount(full.getMaxStackSize()); inventory.setItem(4, full);
         conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, wheat, 2));
         verify(wheat, never()).remove(); verify(wheat, never()).setItemStack(any());
