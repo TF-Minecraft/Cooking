@@ -339,8 +339,11 @@ public class MealManagersCoverageTest {
         try (MockedStatic<InventoryAdder> delivery = mockStatic(InventoryAdder.class)) {
             delivery.when(() -> InventoryAdder.addItem(any(), any())).thenAnswer(inv -> inv.getArgument(1));
             var vanilla = pickup(raw); conversions.pickup(vanilla); assertTrue(vanilla.isCancelled());
+            // What doesn't fit stays in the same ground item, as food.
+            verify(vanilla.getItem(), never()).remove();
+            verify(vanilla.getItem()).setItemStack(argThat(left -> left.getType() == Material.PAPER && left.getAmount() == 3));
         }
-        assertEquals(1, env.dropped.size()); assertEquals(3, env.dropped.getFirst().getAmount());
+        assertTrue(env.dropped.isEmpty());
     }
 
     @Test
@@ -387,6 +390,46 @@ public class MealManagersCoverageTest {
         UUID me = UUID.randomUUID(); when(env.player.getUniqueId()).thenReturn(me);
         var mine = pickup(age(pickupOutput, 900L, "freshness.4")); when(mine.getItem().getOwner()).thenReturn(me);
         conversions.pickup(mine); assertTrue(mine.isCancelled()); assertEquals(2, env.player.getInventory().getItem(4).getAmount());
+    }
+
+    @Test
+    void attemptedPickupWithNoVanillaRoomRollsAPlainItemOnceWhenItsFoodIsHeldWithRoom() {
+        env.server.getPluginManager().registerEvents(conversions, org.mockbukkit.mockbukkit.MockBukkit.createMockPlugin("PlainAttempt"));
+        doReturn(true).when(env.player).getCanPickupItems();
+        var inventory = env.player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, new ItemStack(Material.STONE, 64));
+        Item wheat = mock(Item.class); when(wheat.getItemStack()).thenReturn(new ItemStack(Material.WHEAT, 2));
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, wheat, 2));
+        verify(wheat, never()).remove(); verify(wheat, never()).setItemStack(any());
+
+        // A reload can add a conversion for an item already refused.
+        Item beef = mock(Item.class); when(beef.getItemStack()).thenReturn(new ItemStack(Material.BEEF));
+        String mapping = ConversionLoader.conversions.remove("v.beef");
+        inventory.setItem(4, pickupOutput.clone());
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef, never()).remove();
+        ConversionLoader.conversions.put("v.beef", mapping);
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef, never()).remove();
+        ConversionManager.clearGroundSamples();
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, beef, 1)); verify(beef).remove();
+
+        ItemStack full = pickupOutput.clone(); full.setAmount(full.getMaxStackSize()); inventory.setItem(4, full);
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, wheat, 2));
+        verify(wheat, never()).remove(); verify(wheat, never()).setItemStack(any());
+
+        ItemStack held = pickupOutput.clone(); held.setAmount(3); inventory.setItem(4, held);
+        conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, wheat, 2));
+        assertEquals(5, inventory.getItem(4).getAmount()); verify(wheat).remove();
+
+        // Another quality of the same food: the item is rolled, stays on the ground as food and is not rolled again.
+        FoodItem better = kitchen.food("converted", "grain"); better.setQualityRange(5, 5);
+        ItemStack other = env.stack(better, Material.PAPER, 3); inventory.setItem(4, other);
+        Item ground = mock(Item.class); var stack = new java.util.concurrent.atomic.AtomicReference<>(new ItemStack(Material.WHEAT, 2));
+        when(ground.getItemStack()).thenAnswer(inv -> stack.get());
+        doAnswer(inv -> { stack.set(inv.getArgument(0)); return null; }).when(ground).setItemStack(any());
+        for (int tick = 0; tick < 3; tick++) conversions.attemptPickup(new PlayerAttemptPickupItemEvent(env.player, ground, 2));
+        verify(ground, times(1)).setItemStack(any()); verify(ground, never()).remove();
+        assertEquals(Material.PAPER, stack.get().getType()); assertEquals(2, stack.get().getAmount());
+        assertEquals(3, inventory.getItem(4).getAmount());
     }
 
     @Test

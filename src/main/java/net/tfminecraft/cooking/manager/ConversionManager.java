@@ -4,7 +4,9 @@ import net.tfminecraft.cooking.util.LegacyModelData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
@@ -39,6 +41,17 @@ import net.tfminecraft.cooking.utils.Keys;
 import net.tfminecraft.cooking.utils.PlayerActionContext;
 
 public class ConversionManager implements Listener {
+
+    /**
+     * What each ground item a full inventory refused would become (empty when it is no food). Attempts
+     * repeat every tick, so the conversion is worked out once per item. Only its kind is used.
+     */
+    private static final Map<Item, ItemStack> groundSamples = new WeakHashMap<>();
+
+    /** Forgets what ground items would become; run when the configs reload. */
+    public static void clearGroundSamples() {
+        groundSamples.clear();
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
@@ -223,29 +236,29 @@ public class ConversionManager implements Listener {
             stackOntoAgedFood(e, p, item);
             return;
         }
-        if (replaceLegacyFish(e, p, item)) {
-            return;
-        }
-        if (replaceVanillaFish(e, p, item)) {
-            return;
-        }
-        String result = ConversionLoader.getByItem(item);
+        giveConverted(e, p, convert(p, item));
+    }
 
-        if (result != null) {
-            FoodParser.Result parsed = FoodParser.parse(result);
-            if (parsed == null || parsed.template == null) {
-                return;
-            }
-            int quality = CropsConfig.isFarmFood(result)
-                    ? 1
-                    : OriginQualityResolver.resolve(p, parsed.template);
-            giveConverted(e, p, ItemBuilder.buildSingleWithQuality(parsed.template, item, quality));
-        }
+    /** The food a plain item becomes when picked up, with its quality rolled, or null if it stays as it is. */
+    private static ItemStack convert(Player player, ItemStack item) {
+        ItemStack fish = LegacyFishConversion.convert(player, item);
+        if (fish == null) fish = convertVanillaFish(player, item);
+        if (fish != null) return fish;
+
+        String result = ConversionLoader.getByItem(item);
+        if (result == null) return null;
+        FoodParser.Result parsed = FoodParser.parse(result);
+        if (parsed == null || parsed.template == null) return null;
+        int quality = CropsConfig.isFarmFood(result)
+                ? 1
+                : OriginQualityResolver.resolve(player, parsed.template);
+        return ItemBuilder.buildSingleWithQuality(parsed.template, item, quality);
     }
 
     /**
      * Paper only fires the pickup event when the item fits as it is. Food that only fits on an equal
-     * food that aged differently never gets one, so offer it, leaving other plugins their say.
+     * food that aged differently never gets one, and neither does a plain item that only becomes food
+     * when picked up, so offer both, leaving other plugins their say.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void attemptPickup(PlayerAttemptPickupItemEvent e) {
@@ -254,8 +267,21 @@ public class ConversionManager implements Listener {
         if (e.getRemaining() < item.getAmount()) return;
         Player player = e.getPlayer();
         if (!player.getCanPickupItems() || !mayTake(player, entity)) return;
-        if (!InventoryAdder.hasStackFor(player, item)) return;
+        if (!InventoryAdder.hasStackFor(player, item) && !mayStackOnceConverted(player, entity, item)) return;
         Bukkit.getPluginManager().callEvent(new EntityPickupItemEvent(player, entity, 0));
+    }
+
+    /**
+     * True when a plain ground item becomes a food the player has room for at some quality. The pickup
+     * then rolls the real quality once: what doesn't match stays on the ground as food.
+     */
+    private static boolean mayStackOnceConverted(Player player, Item entity, ItemStack item) {
+        if (FoodItem.fromItem(item) != null) return false;
+        ItemStack sample = groundSamples.computeIfAbsent(entity, key -> {
+            ItemStack food = convert(player, item);
+            return food == null ? ItemStack.empty() : food;
+        });
+        return !sample.isEmpty() && InventoryAdder.hasStackOfKind(player, sample);
     }
 
     private static boolean mayTake(Player player, Item entity) {
@@ -286,29 +312,12 @@ public class ConversionManager implements Listener {
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
     }
 
-    private boolean replaceLegacyFish(EntityPickupItemEvent event, Player player, ItemStack item) {
-        ItemStack stack = LegacyFishConversion.convert(player, item);
-        if (stack == null) {
-            return false;
-        }
-        giveConverted(event, player, stack);
-        return true;
-    }
-
-    private boolean replaceVanillaFish(EntityPickupItemEvent event, Player player, ItemStack item) {
+    private static ItemStack convertVanillaFish(Player player, ItemStack item) {
         VanillaFishAdapter.Decision decision = VanillaFishAdapter.decide(
                 item.getType().name(),
                 hasCustomModelData(item));
-        if (!decision.replaces()) {
-            return false;
-        }
-        int quality = OriginQualityResolver.resolve(player, null);
-        ItemStack stack = SeafoodWholeItems.build(item, decision.fish(), quality);
-        if (stack == null) {
-            return false;
-        }
-        giveConverted(event, player, stack);
-        return true;
+        if (!decision.replaces()) return null;
+        return SeafoodWholeItems.build(item, decision.fish(), OriginQualityResolver.resolve(player, null));
     }
 
     private static boolean hasCustomModelData(ItemStack item) {
@@ -321,14 +330,18 @@ public class ConversionManager implements Listener {
 
     private void giveConverted(EntityPickupItemEvent event, Player player, ItemStack stack) {
         if (stack == null || stack.getType().isAir()) return;
-        stack.setAmount(groundAmount(event));
+        int amount = groundAmount(event);
+        stack.setAmount(amount);
         event.setCancelled(true);
-        event.getItem().remove();
         ItemStack leftover = InventoryAdder.addItem(player, stack);
         if (leftover == null) {
-            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
+            event.getItem().remove();
         } else {
-            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+            // The same ground item keeps its owner and age, and as food it is never rolled again.
+            event.getItem().setItemStack(leftover);
+        }
+        if (leftover == null || leftover.getAmount() < amount) {
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         }
     }
 
