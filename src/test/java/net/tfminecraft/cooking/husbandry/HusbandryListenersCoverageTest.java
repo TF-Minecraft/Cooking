@@ -345,6 +345,18 @@ class HusbandryListenersCoverageTest {
         assertTrue(HusbandryOwnershipService.isOwner(target, animal.uuid())); assertEquals(1, player.getInventory().getItemInMainHand().getAmount()); assertTrue(player.nextMessage().contains("Added Neighbour")); assertTrue(target.nextMessage().contains("co-owner"));
     }
 
+    @Test void unsignedOldTokenNeedsRelinkingAndIsNotConsumed() {
+        var animal = record(spawn(Cow.class));
+        own(animal, target);
+        var item = token(animal.uuid().toString());
+        item.editMeta(meta -> meta.getPersistentDataContainer().remove(HusbandryKeys.ISSUER));
+        hold(item);
+        taming.onInteractEntity(interact(spawn(ItemDisplay.class)));
+        assertTrue(player.nextMessage().contains("link this token again"));
+        assertFalse(HusbandryOwnershipService.isOwner(player, animal.uuid()));
+        assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
+    }
+
     @Test void aRecipientCanAcceptALinkedTokenByClickingAnyEntityOrUsingItInTheAir() {
         HusbandryAnimal first = record(spawn(Cow.class)); first.setName(null); repository.upsertAnimal(first); own(first, target); hold(token(first.uuid().toString())); taming.onInteractEntity(interact(spawn(ItemDisplay.class)));
         assertTrue(HusbandryOwnershipService.isOwner(player, first.uuid()));

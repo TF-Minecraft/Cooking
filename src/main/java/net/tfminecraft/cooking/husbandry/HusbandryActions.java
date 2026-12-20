@@ -44,7 +44,7 @@ final class HusbandryActions {
         var group = directory.of(actor.ref());
         if (action.equals("guild") || action.equals("recovery")) {
             boolean recovery = action.equals("recovery");
-            if (recovery ? !staff : group == null) return false;
+            if (recovery ? !staff : group == null || !directory.available(actor.ref())) return false;
             if (recovery) HusbandryMessages.send(player, "recovery");
             else HusbandryMessages.usage(player, repo);
             for (var animal : repo.listOwnedAnimals()) {
@@ -118,7 +118,7 @@ final class HusbandryActions {
                 && repo.property.fits(directory, title, target, true);
         if (!title.manages(actor, directory)) return false;
         return switch (r.action()) {
-            case "donate" -> title.primary() != null && dest != null;
+            case "donate" -> title.primary() != null && dest != null && directory.available(actor);
             case "transfer" -> title.primary() != null && repo.property.fits(directory, title, target, true);
             case "assign" -> asset != null && asset.guild().equals(r.destination())
                     && repo.property.fits(directory, title, target, true);

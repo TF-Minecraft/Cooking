@@ -16,3 +16,4 @@ animals:
   shared: 'Check the co-owner list. Existing co-owners retain access after donation or transfer.'
   wild: 'Use a renamed Ownership Token to claim this animal. Check /animals for available places.'
   stats: 'Owned %s, untamed %s, largest loaded chunk %s, denied claims %s, last batch %s microseconds, peak %s microseconds.'
+  relink: 'Ask the current owner or guild leader to link this token again.'

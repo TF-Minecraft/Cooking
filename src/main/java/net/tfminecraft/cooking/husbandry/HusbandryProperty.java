@@ -21,7 +21,7 @@ final class HusbandryProperty {
             if (held) return false;
             if (primary != null) return primary.equals(actor);
             var g = directory == null ? null : directory.of(actor);
-            return asset != null && !asset.recovery() && g != null && g.id().equals(asset.guild()) && g.leads(actor);
+            return asset != null && directory != null && directory.available(actor) && !asset.recovery() && g != null && g.id().equals(asset.guild()) && g.leads(actor);
         }
         boolean explicit(CharacterRef actor) {
             return owners.stream().anyMatch(owner -> actor.equals(owner.ref()));
@@ -30,7 +30,7 @@ final class HusbandryProperty {
             if (asset != null && (asset.recovery() || directory == null || !directory.guilds.containsKey(asset.guild()))) return false;
             if (explicit(actor)) return true;
             var g = directory == null ? null : directory.of(actor);
-            return !held && g != null && g.id().equals(group(directory));
+            return !held && g != null && directory.available(actor) && g.id().equals(group(directory));
         }
     }
 
@@ -140,7 +140,7 @@ final class HusbandryProperty {
     }
 
     boolean fits(HusbandryGuilds directory, Title before, CharacterRef target, boolean personal) {
-        if (directory == null) return false;
+        if (directory == null || !directory.available(target)) return false;
         var g = directory.of(target);
         if (!personal && g == null) return false;
         if (personal && (before.primary() == null || !before.primary().ownerId().equals(target.ownerId()))
@@ -159,7 +159,14 @@ final class HusbandryProperty {
                     mutation.apply(c);
                     int primary = scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=? AND role='owner'", key)
                             + scalar(c, "SELECT count(*) FROM guild_animals WHERE animal_uuid=?", key);
-                    if (!(action.equals("leave") && before.held()) && primary != 1 && (primary != 0 || !action.equals("release")
+                    boolean heldLeave = action.equals("leave") && before.held() && (primary > 0
+                            || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) > 0
+                            || scalar(c, """
+                                    SELECT count(*) FROM owners o LEFT JOIN husbandry_owner_plan p
+                                    ON p.animal_uuid=o.animal_uuid AND p.account_uuid=o.player_uuid
+                                    WHERE o.animal_uuid=? AND (p.status IS NULL OR p.status='held')
+                                    """, key) > 0);
+                    if (!heldLeave && primary != 1 && (primary != 0 || !action.equals("release")
                             || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) != 0))
                         throw new SQLException("Ambiguous animal title");
                     update(c, "INSERT INTO animal_audit(animal_uuid,action,actor,previous,destination,at) VALUES (?,?,?,?,?,?)",
