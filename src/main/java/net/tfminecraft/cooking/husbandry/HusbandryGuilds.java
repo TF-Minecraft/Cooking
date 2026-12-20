@@ -20,6 +20,8 @@ final class HusbandryGuilds {
     private static int tick, checked;
     private static HusbandryGuilds current;
     final Map<UUID, Guild> guilds = new HashMap<>();
+    private final Set<UUID> incomplete = new HashSet<>();
+    private final Set<UUID> unresolved = new HashSet<>();
     private final Map<UUID, Guild> membership = new HashMap<>();
 
     HusbandryGuilds(Collection<Guild> groups) {
@@ -30,6 +32,11 @@ final class HusbandryGuilds {
                 membership.merge(character, group, (a, b) -> order.compare(a, b) <= 0 ? a : b);
             }
         }
+    }
+
+    boolean available(CharacterRef ref) {
+        Guild g = membership.get(ref.characterId());
+        return !unresolved.contains(ref.characterId()) && (g == null || !incomplete.contains(g.id()) && g.contains(ref));
     }
 
     Guild of(CharacterRef ref) {
@@ -53,18 +60,32 @@ final class HusbandryGuilds {
             if (current != null && raw.equals(rosters) && now - tick < 1200) return current;
             tick = now;
             List<Guild> groups = new ArrayList<>();
+            Set<UUID> incomplete = new HashSet<>();
+            Set<UUID> unresolved = new HashSet<>();
             for (var guild : raw) {
                 Map<UUID, UUID> seats = new HashMap<>();
                 for (String key : guild.members()) {
                     UUID character = Members.characterId(key);
-                    if (character == null) return current = null;
-                    seats.put(character, Members.accountId(key).orElseThrow());
+                    if (character == null) {
+                        incomplete.add(guild.id());
+                        continue;
+                    }
+                    var account = Members.accountId(key);
+                    if (account.isEmpty()) {
+                        incomplete.add(guild.id());
+                        unresolved.add(character);
+                        continue;
+                    }
+                    seats.put(character, account.get());
                 }
                 groups.add(new Guild(guild.id(), guild.name(), guild.base(),
                         Members.characterId(guild.leader()), Map.copyOf(seats)));
             }
             rosters = raw;
-            return current = new HusbandryGuilds(groups);
+            current = new HusbandryGuilds(groups);
+            current.incomplete.addAll(incomplete);
+            current.unresolved.addAll(unresolved);
+            return current;
         } catch (RuntimeException | LinkageError unavailable) {
             return current = null;
         }

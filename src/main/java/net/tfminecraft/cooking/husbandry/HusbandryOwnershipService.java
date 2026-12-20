@@ -117,7 +117,7 @@ public final class HusbandryOwnershipService {
                 return Result.OK;
             }
             var directory = HusbandryGuilds.get(true);
-            if (directory == null) return Result.UNAVAILABLE;
+            if (directory == null || !directory.available(ref)) return Result.UNAVAILABLE;
             boolean personal = repository.countForPlayer(ref.ownerId()) < HusbandryConfig.maxAnimals();
             if (!repository.property.fits(directory, repository.property.title(id), ref, personal)) return Result.AT_CAP;
             UUID guild = personal ? null : directory.of(ref).id();
@@ -178,6 +178,8 @@ public final class HusbandryOwnershipService {
         var title = repo.property.title(id);
         if (!title.explicit(ref)) return Result.NOT_OWNER;
         boolean release = ref.equals(title.primary());
+        if (!release && title.held() && title.primary() == null && title.asset() == null
+                && title.owners().size() == 1 && !repo.hasHeldOwner(id)) return Result.HELD_OWNER;
         if (release && (title.held() || title.owners().size() != 1)) return Result.HELD_OWNER;
         repo.property.change(id, release ? "release" : "leave", ref, null, c -> {
             update(c, "DELETE FROM character_owners WHERE animal_uuid=? AND character_uuid=?",

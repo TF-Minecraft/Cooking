@@ -168,6 +168,15 @@ class HusbandryGuildTest {
         assertEquals(3, scalar(repo.ownershipDatabase().getConnection(), "SELECT count(*) FROM animal_audit"));
     }
 
+    @Test void lastCoownerCannotAbandonALegacyHold() {
+        var orphan = farm.offline("COW", "Old");
+        orphan.setState(HusbandryAnimalState.OWNED);
+        repo.saveAnimalAndOwner(orphan, new HusbandryOwner(orphan.uuid(), a.ownerId(), a.characterId(), "coowner"));
+        assertEquals(HELD_OWNER, HusbandryOwnershipService.removeSelf(farm.player, orphan));
+        assertTrue(repo.hasAnyOwner(orphan.uuid()));
+        assertEquals(HusbandryAnimalState.OWNED, repo.getAnimal(orphan.uuid()).orElseThrow().state());
+    }
+
     @Test void failedPublicationRollsBackTitleDataAndAudit() throws Exception {
         var db = repo.ownershipDatabase().getConnection();
         update(db, "CREATE TRIGGER reject BEFORE INSERT ON animal_audit BEGIN SELECT RAISE(ABORT,'interrupted'); END");
@@ -267,8 +276,15 @@ class HusbandryGuildTest {
             assertEquals(guild, snapshot.of(a).id());
             assertSame(snapshot, HusbandryGuilds.get(false));
             assertSame(snapshot, HusbandryGuilds.get(true));
-            when(g.getMembers()).thenReturn(List.of("invalid"));
-            assertNull(HusbandryGuilds.get(true));
+            String missing = b.characterId().toString();
+            members.when(() -> net.tfminecraft.simplefactions.identity.Members.accountId(missing)).thenReturn(Optional.empty());
+            when(g.getMembers()).thenReturn(List.of("invalid", key, missing));
+            var partial = HusbandryGuilds.get(true);
+            assertFalse(partial.available(a));
+            assertFalse(partial.available(b));
+            assertTrue(partial.guilds.containsKey(guild));
+            assertTrue(partial.available(new CharacterRef(UUID.randomUUID(), UUID.randomUUID())));
+            assertFalse(property.fits(partial, property.title(null), a, true));
             when(g.getMembers()).thenThrow(new IllegalStateException());
             assertNull(HusbandryGuilds.get(true));
         }

@@ -28,7 +28,7 @@ final class HusbandryMessages {
         int colour = switch (key) {
             case "confirm", "overflow", "offer", "shared" -> 0xD6CF69;
             case "done" -> 0x87D65C;
-            case "denied", "unavailable", "full" -> 0xE8706A;
+            case "denied", "unavailable", "full", "relink" -> 0xE8706A;
             default -> 0xAAAAAA;
         };
         sender.sendMessage(Component.text(text(key, args), TextColor.color(colour)));
@@ -48,7 +48,7 @@ final class HusbandryMessages {
         var directory = HusbandryGuilds.get(false);
         var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
         if (ref == null) return;
-        if (directory == null) { send(player, "unavailable"); return; }
+        if (directory == null || !directory.available(ref)) { send(player, "unavailable"); return; }
         var g = directory.of(ref);
         if (g != null) send(player, "capacity", g.name(), repo.property.usage(directory, g.id()), g.cap());
     }

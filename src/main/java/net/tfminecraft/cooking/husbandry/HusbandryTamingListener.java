@@ -208,7 +208,7 @@ public final class HusbandryTamingListener implements Listener {
         if (actor.equals(target)) {
             String value = hand.getItemMeta().getPersistentDataContainer().get(HusbandryKeys.ISSUER,
                     org.bukkit.persistence.PersistentDataType.STRING);
-            if (value == null) { HusbandryMessages.send(actor, "denied"); return; }
+            if (value == null) { HusbandryMessages.send(actor, "relink"); return; }
             String[] ids = value.split("/");
             if (ids.length != 3 || !ids[2].equals(repository.property.authority(animalUuid))) return;
             try {
