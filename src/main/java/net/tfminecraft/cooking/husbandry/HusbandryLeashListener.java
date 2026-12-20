@@ -314,7 +314,9 @@ public final class HusbandryLeashListener implements Listener {
 
     private static String formatOwners(UUID animalId) {
         List<HusbandryOwner> owners = HusbandryOwnershipService.listOwners(animalId);
-        return owners.stream()
+        var repo = HusbandryEntities.repository();
+        var asset = repo == null ? null : repo.property.title(animalId).asset();
+        return (asset == null ? "" : "guild=" + asset.guild() + " ") + owners.stream()
                 .map(o -> o.characterUuid() != null ? o.playerUuid() + "/" + o.characterUuid() : String.valueOf(o.playerUuid()))
                 .collect(Collectors.joining(","));
     }

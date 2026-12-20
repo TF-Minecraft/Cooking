@@ -142,6 +142,10 @@ public final class HusbandryInspectGui {
             lore.add("§7" + owner.role() + ": " + name);
         }
         HusbandryRepository repository = HusbandryEntities.repository();
+        if (repository != null) {
+            var asset = repository.property.title(animalUuid).asset();
+            if (asset != null) lore.add(HusbandryMessages.asset(asset, HusbandryGuilds.get(false)));
+        }
         if (repository != null && repository.hasHeldOwner(animalUuid)) lore.add("§7Unresolved owner slot (staff review)");
         if (lore.isEmpty()) {
             lore.add("§7None (untamed)");

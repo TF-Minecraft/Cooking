@@ -101,6 +101,7 @@ final class HusbandryEstate implements EstateParticipant {
                     throw new SqliteDatabaseException("Could not commit animal estate", ex);
                 }
             });
+            repository.property.invalidate();
             return receipts(decision);
         } catch (Held ex) {
             return Outcome.blocked(ex.getMessage());

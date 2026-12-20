@@ -62,7 +62,7 @@ public final class HusbandryInspectListener implements Listener {
     }
 
     private static boolean canView(Player player, HusbandryAnimal animal) {
-        return HusbandryOwnershipService.isOwner(player, animal.uuid())
+        return HusbandryOwnershipService.canUse(player, animal.uuid())
                 || HusbandryOwnershipService.isStaff(player)
                 || !HusbandryOwnershipService.hasAnyOwner(animal.uuid());
     }

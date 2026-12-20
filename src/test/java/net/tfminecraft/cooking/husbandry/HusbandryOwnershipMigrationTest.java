@@ -149,6 +149,8 @@ class HusbandryOwnershipMigrationTest {
         var store = new HusbandryOwnershipStore(db);
         assertThrows(SqliteDatabaseException.class, () -> store.countAccount(account));
         org.mockito.Mockito.verify(statement).close();
+        assertThrows(SqliteDatabaseException.class, () -> store.owners(account));
+        assertThrows(SqliteDatabaseException.class, () -> store.hasAny(account));
     }
 
     @Test void archiveVerificationFailureRollsBackAndNeverPublishesRecipients() throws Exception {

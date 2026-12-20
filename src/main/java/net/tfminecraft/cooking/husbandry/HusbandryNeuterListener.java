@@ -37,7 +37,7 @@ public final class HusbandryNeuterListener implements Listener {
             player.sendMessage("§cThis animal cannot be neutered.");
             return;
         }
-        if (!HusbandryOwnershipService.isOwner(player, living.getUniqueId())
+        if (!HusbandryOwnershipService.canManage(player, living.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(player)) {
             player.sendMessage("§cThis is not your animal.");
             return;

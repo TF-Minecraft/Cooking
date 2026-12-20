@@ -1,6 +1,10 @@
 package net.tfminecraft.cooking.husbandry;
 
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import net.tfminecraft.tlibs.character.CharacterRef;
+import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.*;
 import java.util.UUID;
 
 import org.bukkit.entity.LivingEntity;
@@ -11,10 +15,9 @@ public final class HusbandryOwnershipService {
     public enum Result {
         OK,
         NO_REPOSITORY,
-        AT_CAP,
+        AT_CAP, CONFIRM, UNAVAILABLE,
         ALREADY_OWNER,
         NOT_OWNER,
-        TARGET_AT_CAP,
         ALREADY_TARGET_OWNER,
         CHARACTER_REQUIRED,
         HELD_OWNER
@@ -26,23 +29,43 @@ public final class HusbandryOwnershipService {
         return player != null && player.hasPermission("cooking.admin");
     }
 
+    private record Pending(Object session, UUID animal, UUID guild, String name, long expires) {}
+    private static final Map<UUID, Pending> warnings = new HashMap<>();
+
+    static void forget(UUID account) { warnings.remove(account); }
+
     public static boolean canAccept(Player player) {
-        if (player == null || HusbandryIdentity.session(player).isEmpty()) {
-            return false;
-        }
-        if (isStaff(player)) {
-            return true;
-        }
-        HusbandryRepository repository = HusbandryEntities.repository();
-        if (repository == null) {
-            return false;
-        }
-        return repository.countForPlayer(player.getUniqueId()) < HusbandryConfig.maxAnimals();
+        var repo = HusbandryEntities.repository();
+        var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
+        var directory = HusbandryGuilds.get(true);
+        return repo != null && ref != null && directory != null && repo.property.fits(directory,
+                repo.property.title(null), ref, repo.countForPlayer(ref.ownerId()) < HusbandryConfig.maxAnimals());
     }
 
-    private static boolean canAccept(Player player, UUID animal) {
-        HusbandryRepository repository = HusbandryEntities.repository();
-        return repository != null && (repository.accountHasAnimal(player.getUniqueId(), animal) || canAccept(player));
+    static boolean canUse(Player player, UUID animal) {
+        return canUse(player, animal, true);
+    }
+
+    static boolean canUse(Player player, UUID animal, boolean fresh) {
+        var repo = HusbandryEntities.repository();
+        var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
+        if (repo == null || ref == null) return false;
+        var title = repo.property.title(animal);
+        if (title.asset() == null && title.explicit(ref)) return true;
+        return title.usable(ref, HusbandryGuilds.get(fresh));
+    }
+
+    static boolean mayHarvest(Player player, UUID animal) {
+        return !hasAnyOwner(animal) || canUse(player, animal) || isStaff(player);
+    }
+
+    static boolean canManage(Player player, UUID animal) {
+        if (animal == null) return false;
+        var repo = HusbandryEntities.repository();
+        var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
+        if (repo == null || ref == null || !repo.hasAnyOwner(animal)) return false;
+        var title = repo.property.title(animal);
+        return title.manages(ref, title.asset() == null ? null : HusbandryGuilds.get(true)) && !repo.isEstateHeld(animal);
     }
 
     public static boolean isOwner(Player player, UUID animalUuid) {
@@ -82,68 +105,86 @@ public final class HusbandryOwnershipService {
         }
         var session = HusbandryIdentity.session(player).orElse(null);
         if (session == null) return Result.CHARACTER_REQUIRED;
-        if (repository.isEstateHeld(animal.uuid())) return Result.HELD_OWNER;
-        if (isOwner(player, animal.uuid())) {
-            applyName(animal, entity, name);
-            repository.upsertAnimal(animal);
+        synchronized (repository.ownershipDatabase()) {
+            UUID id = animal.uuid();
+            var ref = session.ref();
+            var pending = warnings.remove(ref.ownerId());
+            if (repository.isEstateHeld(id) || repository.hasHeldOwner(id)) return Result.HELD_OWNER;
+            if (repository.hasAnyOwner(id)) {
+                if (!canManage(player, id)) return Result.NOT_OWNER;
+                applyName(animal, entity, name);
+                repository.upsertAnimal(animal);
+                return Result.OK;
+            }
+            var directory = HusbandryGuilds.get(true);
+            if (directory == null) return Result.UNAVAILABLE;
+            boolean personal = repository.countForPlayer(ref.ownerId()) < HusbandryConfig.maxAnimals();
+            if (!repository.property.fits(directory, repository.property.title(id), ref, personal)) return Result.AT_CAP;
+            UUID guild = personal ? null : directory.of(ref).id();
+            long now = System.nanoTime();
+            if (!personal && (pending == null || !session.equals(pending.session()) || !id.equals(pending.animal())
+                    || !guild.equals(pending.guild()) || !name.equals(pending.name()) || now > pending.expires())) {
+                warnings.put(ref.ownerId(), new Pending(session, id, guild, name, now + 15_000_000_000L));
+                return Result.CONFIRM;
+            }
+            String oldName = animal.name();
+            var state = animal.state();
+            animal.setName(sanitizeName(name, animal, entity));
+            animal.setState(HusbandryAnimalState.OWNED);
+            try {
+                repository.property.change(id, "claim", ref, personal ? ref : guild, c -> {
+                    HusbandryRepository.publish(c, animal);
+                    if (personal) put(c, id.toString(), ref, "owner");
+                    else HusbandryProperty.issue(c, id, guild, ref);
+                });
+            } catch (RuntimeException ex) {
+                animal.setName(oldName);
+                animal.setState(state);
+                throw ex;
+            }
+            if (entity != null && entity.isValid()) HusbandryStateDisplay.sync(entity, animal);
             return Result.OK;
         }
-        if (hasAnyOwner(animal.uuid())) {
-            return Result.NOT_OWNER;
-        }
-        if (!canAccept(player)) {
-            return Result.AT_CAP;
-        }
-        applyName(animal, entity, name);
-        animal.setState(HusbandryAnimalState.OWNED);
-        repository.saveAnimalAndOwner(animal,
-                new HusbandryOwner(animal.uuid(), player.getUniqueId(), session.ref().characterId(), "owner"));
-        return Result.OK;
     }
 
     public static Result addCoOwner(Player actor, Player target, HusbandryAnimal animal) {
-        HusbandryRepository repository = HusbandryEntities.repository();
-        if (repository == null || actor == null || target == null || animal == null) {
-            return Result.NO_REPOSITORY;
-        }
-        var actorSession = HusbandryIdentity.session(actor).orElse(null);
-        var targetSession = HusbandryIdentity.session(target).orElse(null);
-        if (actorSession == null || targetSession == null) return Result.CHARACTER_REQUIRED;
-        if (repository.isEstateHeld(animal.uuid())) return Result.HELD_OWNER;
-        if (!hasAnyOwner(animal.uuid())) {
-            return Result.NOT_OWNER;
-        }
-        boolean selfClaim = actorSession.ref().equals(targetSession.ref());
-        if (selfClaim && repository.hasHeldOwner(animal.uuid())) return Result.HELD_OWNER;
-        if (!selfClaim && !isOwner(actor, animal.uuid())) {
-            return Result.NOT_OWNER;
-        }
-        if (isOwner(target, animal.uuid())) {
-            return Result.ALREADY_TARGET_OWNER;
-        }
-        if (!canAccept(target, animal.uuid())) {
-            return Result.TARGET_AT_CAP;
-        }
-        animal.setState(HusbandryAnimalState.OWNED);
-        repository.saveAnimalAndOwner(animal,
-                new HusbandryOwner(animal.uuid(), target.getUniqueId(), targetSession.ref().characterId(), "coowner"));
+        return share(actor, target, animal, null);
+    }
+
+    static Result share(Player actor, Player target, HusbandryAnimal animal, CharacterRef issuer) {
+        var repo = HusbandryEntities.repository();
+        if (repo == null || animal == null || actor == null || target == null) return Result.NO_REPOSITORY;
+        var from = HusbandryIdentity.session(actor).orElse(null);
+        var to = HusbandryIdentity.session(target).orElse(null);
+        if (from == null || to == null) return Result.CHARACTER_REQUIRED;
+        UUID id = animal.uuid();
+        if (repo.isEstateHeld(id) || repo.hasHeldOwner(id)) return Result.HELD_OWNER;
+        var title = repo.property.title(id);
+        var manager = issuer == null ? from.ref() : issuer;
+        if (issuer != null && !from.ref().equals(to.ref())) return Result.NOT_OWNER;
+        if (!title.manages(manager, HusbandryGuilds.get(true)) || manager.equals(to.ref()) && title.asset() != null) return Result.NOT_OWNER;
+        if (title.explicit(to.ref())) return Result.ALREADY_TARGET_OWNER;
+        repo.property.change(id, "share", manager, to.ref(), c -> put(c, id.toString(), to.ref(), "coowner"));
         return Result.OK;
     }
 
     public static Result removeSelf(Player player, HusbandryAnimal animal) {
-        HusbandryRepository repository = HusbandryEntities.repository();
-        if (repository == null || player == null || animal == null) {
-            return Result.NO_REPOSITORY;
-        }
-        if (repository.isEstateHeld(animal.uuid())) return Result.HELD_OWNER;
-        if (!isOwner(player, animal.uuid())) {
-            return Result.NOT_OWNER;
-        }
-        repository.deleteCharacterOwner(animal.uuid(), HusbandryIdentity.session(player).orElseThrow().ref().characterId());
-        if (!hasAnyOwner(animal.uuid())) {
-            animal.setState(HusbandryAnimalState.UNTAMED);
-            repository.upsertAnimal(animal);
-        }
+        var repo = HusbandryEntities.repository();
+        if (repo == null || animal == null || player == null) return Result.NO_REPOSITORY;
+        UUID id = animal.uuid();
+        var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
+        if (ref == null) return Result.CHARACTER_REQUIRED;
+        if (repo.isEstateHeld(id)) return Result.HELD_OWNER;
+        var title = repo.property.title(id);
+        if (!title.explicit(ref)) return Result.NOT_OWNER;
+        boolean release = ref.equals(title.primary());
+        if (release && (title.held() || title.owners().size() != 1)) return Result.HELD_OWNER;
+        repo.property.change(id, release ? "release" : "leave", ref, null, c -> {
+            update(c, "DELETE FROM character_owners WHERE animal_uuid=? AND character_uuid=?",
+                    id.toString(), ref.characterId().toString());
+            if (release) update(c, "UPDATE animals SET state='untamed' WHERE uuid=?", id.toString());
+        });
+        if (release) animal.setState(HusbandryAnimalState.UNTAMED);
         return Result.OK;
     }
 
