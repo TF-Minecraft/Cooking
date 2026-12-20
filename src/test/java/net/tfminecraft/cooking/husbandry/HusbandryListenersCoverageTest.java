@@ -289,7 +289,8 @@ class HusbandryListenersCoverageTest {
         taming.onInteractEntity(interact(cow));
         assertFalse(repository.hasAnyOwner(cow.getUniqueId()));
         own(record(spawn(Cow.class)), player);
-        own(record(spawn(Cow.class)), player);
+        var released = record(spawn(Cow.class));
+        own(released, player);
         var id = player.getUniqueId();
         var group = new HusbandryGuilds.Guild(UUID.randomUUID(), "Farm", false, id, Map.of(id, id));
         groups.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(new HusbandryGuilds(List.of(group)));
@@ -299,6 +300,14 @@ class HusbandryListenersCoverageTest {
         taming.onInteractEntity(interact(cow));
         assertEquals(group.id(), repository.property.title(cow.getUniqueId()).asset().guild());
         assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+        var next = spawn(Cow.class);
+        taming.onInteractEntity(interact(next));
+        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(player, released));
+        taming.onInteractEntity(interact(next));
+        assertFalse(repository.hasAnyOwner(next.getUniqueId()));
+        assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+        taming.onInteractEntity(interact(next));
+        assertEquals(id, repository.property.title(next.getUniqueId()).primary().ownerId());
     }
 
     @Test void tamingRejectsWildAndRecordedAnimalsAtCapacityAndAnimalsOwnedByOthers() {

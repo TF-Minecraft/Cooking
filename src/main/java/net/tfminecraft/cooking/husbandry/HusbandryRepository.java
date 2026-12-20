@@ -438,10 +438,16 @@ public final class HusbandryRepository {
         if (uuid == null) {
             return;
         }
-        executeUpdate(DELETE_ANIMAL, uuid.toString()); property.invalidate();
+        mutateOwnership(() -> executeUpdate(DELETE_ANIMAL, uuid.toString()));
     }
 
-    public void upsertOwner(HusbandryOwner owner) { ownership.put(owner); property.invalidate(); }
+    private void mutateOwnership(Runnable change) {
+        synchronized (database) {
+            try { change.run(); } finally { property.invalidate(); }
+        }
+    }
+
+    public void upsertOwner(HusbandryOwner owner) { mutateOwnership(() -> ownership.put(owner)); }
 
     static void publish(java.sql.Connection connection, HusbandryAnimal animal) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(UPSERT_ANIMAL)) {
@@ -455,7 +461,7 @@ public final class HusbandryRepository {
             throw new IllegalArgumentException("Invalid animal ownership publication");
         }
         if (ownership.estateHeld(animal.uuid())) throw new IllegalStateException("Animal estate intent requires staff review");
-        database.runTransaction(connection -> {
+        mutateOwnership(() -> database.runTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(UPSERT_ANIMAL)) {
                 String[] before = HusbandryOwnershipStore.slot(connection, animal.uuid().toString(), owner.characterUuid().toString());
                 if (before != null && (!owner.playerUuid().toString().equals(before[0])
@@ -466,12 +472,11 @@ public final class HusbandryRepository {
             } catch (SQLException ex) {
                 throw new SqliteDatabaseException("Could not publish animal ownership", ex);
             }
-        });
-        property.invalidate();
+        }));
     }
 
     /** The second UUID names a character, never an account. */
-    public void deleteCharacterOwner(UUID animalUuid, UUID characterUuid) { ownership.remove(animalUuid, characterUuid); property.invalidate(); }
+    public void deleteCharacterOwner(UUID animalUuid, UUID characterUuid) { mutateOwnership(() -> ownership.remove(animalUuid, characterUuid)); }
 
     /** An account is ambiguous once several of its characters can share the same animal. */
     @Deprecated

@@ -72,7 +72,7 @@ public final class HusbandryClaimHint {
         if (directory != null && ref != null && directory.of(ref) != null && claimable) {
             player.sendMessage(lines(HusbandryEntities.displayName(entity.getType()), true, untamed, staysWild,
                     0, HusbandryConfig.maxAnimals(), false).getFirst());
-            HusbandryMessages.send(player, "wild");
+            HusbandryMessages.send(player, untamed ? "tameFirst" : "wild");
             HusbandryMessages.usage(player, repository);
             return;
         }
