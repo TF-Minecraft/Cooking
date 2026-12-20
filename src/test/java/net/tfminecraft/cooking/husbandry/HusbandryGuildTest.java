@@ -184,6 +184,21 @@ class HusbandryGuildTest {
         assertThrows(IllegalArgumentException.class, () -> HusbandryActions.commit(property, cow.uuid(), "bad", a, b, guild));
     }
 
+    @Test void loadedFarmSpreadsWritesAndDoesNotReviveAnEvictedAnimal() {
+        for (int i = 0; i < 53; i++) farm.record(farm.spawn(Cow.class));
+        var last = HusbandryEntities.snapshotLoaded().getLast();
+        HusbandryTickTask.start();
+        farm.server.getScheduler().performTicks(1200);
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
+        HusbandryEntities.evict(last.uuid());
+        repo.deleteAnimal(last.uuid());
+        farm.server.getScheduler().performTicks(2);
+        verify(repo, times(2)).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 4), anyMap(), anyLong(), eq(false));
+        verify(repo).syncRelaxed();
+        assertFalse(repo.exists(last.uuid()));
+    }
+
     @Test void mountedAccessRevokesAndEquipmentRemainsProtected() throws Exception {
         var horse = farm.spawn(org.bukkit.entity.Horse.class);
         var animal = farm.record(horse);
