@@ -270,11 +270,20 @@ class HusbandryGuildTest {
     }
 
     @Test void brokenWriterIsRetiredWithoutReversingCommittedTitle() throws Exception {
+        checkRetiredWriter(false);
+    }
+
+    @Test void failedCloseDoesNotReverseACommittedTitle() throws Exception {
+        checkRetiredWriter(true);
+    }
+
+    void checkRetiredWriter(boolean closeFails) throws Exception {
         var db = spy(repo.ownershipDatabase());
         var store = new HusbandryProperty(db);
         var writer = spy(db.getConnection());
         doThrow(new java.sql.SQLException("reset")).when(writer).getAutoCommit();
-        doThrow(new IllegalStateException("closed")).when(db).close();
+        if (closeFails) doThrow(new IllegalStateException("closed")).when(db).close();
+        else doNothing().when(db).close();
         doAnswer(call -> {
             call.callRealMethod();
             doReturn(writer).when(db).getConnection();
