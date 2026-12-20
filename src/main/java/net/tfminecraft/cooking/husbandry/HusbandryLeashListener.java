@@ -55,9 +55,15 @@ public final class HusbandryLeashListener implements Listener {
         return isLead(player, hand);
     }
 
+    static boolean hasLeashRights(Player player, UUID animal) {
+        return HusbandryOwnershipService.canManage(player, animal)
+                || HusbandryOwnershipService.isOwner(player, animal)
+                        && HusbandryOwnershipService.canUse(player, animal);
+    }
+
     static boolean canBypassTiedProtection(Player player, LivingEntity animal) {
         UUID id = animal.getUniqueId();
-        return HusbandryOwnershipService.canManage(player, id)
+        return hasLeashRights(player, id)
                 || HusbandryOwnershipService.isStaff(player)
                 || HusbandryLeashBridge.canStealLeashed(player, animal);
     }
@@ -236,7 +242,7 @@ public final class HusbandryLeashListener implements Listener {
 
     private static boolean isNonOwnerAction(Player actor, UUID animalId) {
         return HusbandryOwnershipService.hasAnyOwner(animalId)
-                && !HusbandryOwnershipService.canManage(actor, animalId);
+                && !hasLeashRights(actor, animalId);
     }
 
     private static String staffTag(Player actor) {

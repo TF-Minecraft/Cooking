@@ -181,6 +181,18 @@ class HusbandryGuildTest {
         assertEquals(3, scalar(repo.ownershipDatabase().getConnection(), "SELECT count(*) FROM animal_audit"));
     }
 
+    @Test void tiedAnimalsKeepExplicitAccessButDonationRemovesTheDonorGrant() {
+        var living = mock(org.bukkit.entity.LivingEntity.class);
+        when(living.getUniqueId()).thenReturn(cow.uuid());
+        assertFalse(HusbandryLeashListener.hasLeashRights(farm.neighbour, cow.uuid()));
+        assertEquals(OK, HusbandryOwnershipService.addCoOwner(farm.player, farm.neighbour, cow));
+        assertTrue(HusbandryLeashListener.canBypassTiedProtection(farm.neighbour, living));
+        members(guild, b, a, b);
+        donate();
+        assertFalse(HusbandryLeashListener.hasLeashRights(farm.player, cow.uuid()));
+        assertTrue(HusbandryLeashListener.canBypassTiedProtection(farm.neighbour, living));
+    }
+
     @Test void managerCanRevokeAnInactiveCharacterAndLeaderCanUntie() {
         assertEquals(OK, HusbandryOwnershipService.addCoOwner(farm.player, farm.neighbour, cow));
         farm.characters.set(farm.neighbour, null);
