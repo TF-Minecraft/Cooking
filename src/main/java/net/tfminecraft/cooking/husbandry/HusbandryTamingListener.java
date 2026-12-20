@@ -90,7 +90,7 @@ public final class HusbandryTamingListener implements Listener {
         return HusbandryCoOwnToken.accepts(
                 linked,
                 HusbandryOwnershipService.hasAnyOwner(linked),
-                HusbandryOwnershipService.isOwner(player, linked));
+                HusbandryOwnershipService.isOwner(player, linked) || HusbandryOwnershipService.canManage(player, linked));
     }
 
     private static void handleTame(Player player, LivingEntity entity, ItemStack hand) {
@@ -114,21 +114,28 @@ public final class HusbandryTamingListener implements Listener {
         Optional<HusbandryAnimal> stored = HusbandryEntities.lookup(entity.getUniqueId());
         HusbandryAnimal animal;
         if (stored.isEmpty()) {
+            if (HusbandryGuilds.get(true) == null) {
+                HusbandryMessages.send(player, "unavailable");
+                return;
+            }
             if (!HusbandryOwnershipService.canAccept(player)) {
-                player.sendMessage("§cYou already own too many animals.");
+                HusbandryTickTask.denied++;
+                HusbandryMessages.send(player, "full");
                 return;
             }
             animal = HusbandrySpawner.createWildRecord(entity);
         } else {
             animal = stored.get();
         }
-        boolean alreadyMine = HusbandryOwnershipService.isOwner(player, animal.uuid());
+        boolean alreadyMine = HusbandryOwnershipService.canManage(player, animal.uuid());
         HusbandryOwnershipService.Result result =
                 HusbandryOwnershipService.claimOwner(player, animal, entity, name);
         switch (result) {
+            case CONFIRM -> HusbandryMessages.send(player, "overflow");
+            case UNAVAILABLE -> HusbandryMessages.send(player, "unavailable");
             case HELD_OWNER -> player.sendMessage("§cThis animal has an unresolved estate; ask staff.");
             case CHARACTER_REQUIRED -> player.sendMessage("§cChoose a character before owning animals.");
-            case AT_CAP -> player.sendMessage("§cYou already own too many animals.");
+            case AT_CAP -> { HusbandryTickTask.denied++; HusbandryMessages.send(player, "full"); }
             case NOT_OWNER -> player.sendMessage("§cThis animal already has an owner.");
             case OK -> {
                 HusbandryEntities.applyPersistFlags(entity);
@@ -156,13 +163,17 @@ public final class HusbandryTamingListener implements Listener {
             return;
         }
         HusbandryAnimal animal = stored.get();
-        if (!HusbandryOwnershipService.isOwner(player, animal.uuid())) {
+        if (!HusbandryOwnershipService.canManage(player, animal.uuid())) {
             player.sendMessage("§cThis is not your animal.");
             return;
         }
         String label = animal.name() != null && !animal.name().isBlank()
                 ? animal.name()
                 : HusbandryEntities.displayName(entity.getType());
+        var ref = HusbandryIdentity.session(player).orElseThrow().ref();
+        hand.editMeta(meta -> meta.getPersistentDataContainer().set(HusbandryKeys.ISSUER,
+                org.bukkit.persistence.PersistentDataType.STRING, ref.ownerId() + "/" + ref.characterId()
+                        + "/" + repository.property.authority(animal.uuid())));
         HusbandryItems.setLinkedAnimal(
                 hand,
                 animal.uuid().toString(),
@@ -193,14 +204,23 @@ public final class HusbandryTamingListener implements Listener {
             return;
         }
         HusbandryAnimal animal = stored.get();
-        HusbandryOwnershipService.Result result =
-                HusbandryOwnershipService.addCoOwner(actor, target, animal);
+        net.tfminecraft.tlibs.character.CharacterRef issuer = null;
+        if (actor.equals(target)) {
+            String value = hand.getItemMeta().getPersistentDataContainer().get(HusbandryKeys.ISSUER,
+                    org.bukkit.persistence.PersistentDataType.STRING);
+            if (value == null) { HusbandryMessages.send(actor, "denied"); return; }
+            String[] ids = value.split("/");
+            if (ids.length != 3 || !ids[2].equals(repository.property.authority(animalUuid))) return;
+            try {
+                issuer = new net.tfminecraft.tlibs.character.CharacterRef(UUID.fromString(ids[0]), UUID.fromString(ids[1]));
+            } catch (IllegalArgumentException invalid) { return; }
+        }
+        HusbandryOwnershipService.Result result = HusbandryOwnershipService.share(actor, target, animal, issuer);
         switch (result) {
             case CHARACTER_REQUIRED -> actor.sendMessage("§cBoth players must choose a character first.");
             case HELD_OWNER -> actor.sendMessage("§cThis animal has an unresolved owner; ask staff.");
             case NOT_OWNER -> actor.sendMessage("§cThis is not your animal.");
             case ALREADY_TARGET_OWNER -> actor.sendMessage("§eAlready an owner of this animal.");
-            case TARGET_AT_CAP -> actor.sendMessage("§cThat player already owns too many animals.");
             case OK -> {
                 HusbandryItems.consumeOne(hand);
                 String label = animal.name() != null && !animal.name().isBlank() ? animal.name() : "animal";

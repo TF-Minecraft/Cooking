@@ -1,0 +1,178 @@
+package net.tfminecraft.cooking.husbandry;
+
+import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.*;
+
+import java.util.*;
+import net.tfminecraft.tlibs.character.CharacterRef;
+import net.tfminecraft.tlibs.character.CharacterSession;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+final class HusbandryActions {
+    private HusbandryActions() {}
+    private record Request(String action, UUID animal, CharacterSession actor, CharacterSession target,
+                           UUID source, UUID destination, HusbandryProperty.Title title, long expires) {}
+    private static final Map<UUID, Request> pending = new HashMap<>();
+    private static final Map<UUID, Request> offers = new HashMap<>();
+
+    static void forget(UUID id) {
+        pending.remove(id);
+        offers.remove(id);
+        offers.values().removeIf(r -> r.actor().ref().ownerId().equals(id));
+    }
+
+    static boolean command(Player player, String[] args, HusbandryRepository repo) {
+        String action = args[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("donate", "transfer", "assign", "release", "unshare", "recover", "disband",
+                "confirm", "accept", "guild", "recovery", "stats").contains(action)) return false;
+        synchronized (repo.ownershipDatabase()) {
+            if (!run(player, action, args, repo)) HusbandryMessages.send(player, "denied");
+        }
+        return true;
+    }
+
+    private static boolean run(Player player, String action, String[] args, HusbandryRepository repo) {
+        var actor = HusbandryIdentity.session(player).orElse(null);
+        if (actor == null) return false;
+        boolean staff = HusbandryOwnershipService.isStaff(player);
+        if (staff && action.equals("stats")) {
+            HusbandryTickTask.report(player, repo);
+            return true;
+        }
+        var directory = HusbandryGuilds.get(true);
+        if (directory == null) { HusbandryMessages.send(player, "unavailable"); return true; }
+        var group = directory.of(actor.ref());
+        if (action.equals("guild") || action.equals("recovery")) {
+            boolean recovery = action.equals("recovery");
+            if (recovery ? !staff : group == null) return false;
+            if (recovery) HusbandryMessages.send(player, "recovery");
+            else HusbandryMessages.usage(player, repo);
+            for (var animal : repo.listOwnedAnimals()) {
+                var title = repo.property.title(animal.uuid());
+                var asset = title.asset();
+                if (recovery ? asset == null || (!asset.recovery() && directory.guilds.containsKey(asset.guild()))
+                        : !group.id().equals(title.group(directory)) || title.held() || asset != null && asset.recovery()) continue;
+                HusbandryMessages.send(player, "row", animal.name(), animal.uuid(), asset == null
+                        ? HusbandryIdentity.name(title.primary()) : HusbandryMessages.asset(asset, directory));
+                if (recovery) HusbandryMessages.send(player, "origin", asset.guild(), asset.claimant().characterId(),
+                        asset.claimant().ownerId(), java.time.Instant.ofEpochMilli(asset.since()), asset.recovery() ? "recover" : "disband");
+            }
+            return true;
+        }
+
+        boolean accepting = action.equals("accept");
+        if (accepting || action.equals("confirm")) {
+            Request request = (accepting ? offers : pending).remove(player.getUniqueId());
+            if (request == null || System.nanoTime() > request.expires()
+                    || !actor.equals(accepting ? request.target() : request.actor())) return false;
+            return complete(repo, directory, request, accepting);
+        }
+
+        CharacterSession target = actor;
+        UUID animal = selected(player, args, staff);
+        if (animal == null) return false;
+        if (Set.of("transfer", "assign", "recover", "unshare").contains(action)) {
+            int index = args.length > 1 && args[1].length() == 36 ? 2 : 1;
+            if (args.length <= index) return false;
+            Player other = Bukkit.getPlayerExact(args[index]);
+            target = HusbandryIdentity.session(other).orElse(null);
+            if (target == null || target.equals(actor)) return false;
+        }
+        var title = repo.property.title(animal);
+        var dest = directory.of(target.ref());
+        Request request = new Request(action, animal, actor, target, title.group(directory),
+                dest == null ? null : dest.id(), title, System.nanoTime() + 15_000_000_000L);
+        if (!allowed(repo, directory, request, staff)) return false;
+        pending.put(player.getUniqueId(), request);
+        String label = repo.getAnimal(animal).orElseThrow().name();
+        HusbandryMessages.send(player, "confirm", action, label,
+                action.equals("donate") ? dest.name() : HusbandryIdentity.name(target.ref()));
+        if (title.owners().stream().anyMatch(o -> "coowner".equals(o.role())))
+            HusbandryMessages.send(player, "shared");
+        return true;
+    }
+
+    static UUID selected(Player player, String[] args, boolean staff) {
+        boolean remote = args[0].equalsIgnoreCase("recover") || args[0].equalsIgnoreCase("disband");
+        if (remote || args.length > 1 && args[1].length() == 36) {
+            if (remote && !staff || args.length < 2) return null;
+            try { return UUID.fromString(args[1]); }
+            catch (IllegalArgumentException ex) { return null; }
+        }
+        var entity = player.getTargetEntity(6);
+        return entity == null ? null : entity.getUniqueId();
+    }
+
+    private static boolean allowed(HusbandryRepository repo, HusbandryGuilds directory, Request r, boolean staff) {
+        var title = repo.property.title(r.animal());
+        var actor = r.actor().ref();
+        var target = r.target().ref();
+        var dest = directory.of(target);
+        if (!repo.hasAnyOwner(r.animal()) || title.held() || !sameTitle(title, r.title()) || repo.isEstateHeld(r.animal())
+                || !Objects.equals(title.group(directory), r.source())
+                || !Objects.equals(dest == null ? null : dest.id(), r.destination())) return false;
+        var asset = title.asset();
+        if (r.action().equals("disband")) return staff && asset != null && !asset.recovery()
+                && !directory.guilds.containsKey(asset.guild());
+        if (r.action().equals("recover")) return staff && asset != null && asset.recovery()
+                && repo.property.fits(directory, title, target, true);
+        if (!title.manages(actor, directory)) return false;
+        return switch (r.action()) {
+            case "donate" -> title.primary() != null && dest != null;
+            case "transfer" -> title.primary() != null && repo.property.fits(directory, title, target, true);
+            case "assign" -> asset != null && asset.guild().equals(r.destination())
+                    && repo.property.fits(directory, title, target, true);
+            case "release" -> title.owners().stream().noneMatch(o -> "coowner".equals(o.role()));
+            default -> r.action().equals("unshare") && title.explicit(target) && !target.equals(title.primary());
+        };
+    }
+
+    private static boolean sameTitle(HusbandryProperty.Title a, HusbandryProperty.Title b) {
+        return Objects.equals(a.primary(), b.primary()) && Objects.equals(a.asset(), b.asset())
+                && a.owners().size() == b.owners().size() && a.owners().stream().allMatch(o -> b.explicit(o.ref()));
+    }
+
+    private static boolean complete(HusbandryRepository repo, HusbandryGuilds directory, Request r, boolean accepting) {
+        Player actor = Bukkit.getPlayer(r.actor().ref().ownerId());
+        Player target = Bukkit.getPlayer(r.target().ref().ownerId());
+        if (!HusbandryIdentity.current(r.actor(), actor) || !HusbandryIdentity.current(r.target(), target)
+                || !allowed(repo, directory, r, HusbandryOwnershipService.isStaff(actor))) return false;
+        var animal = HusbandryEntities.lookup(r.animal()).orElse(null);
+        if (animal == null) return false;
+        if (!accepting && Set.of("transfer", "assign", "recover").contains(r.action())) {
+            var other = offers.get(target.getUniqueId());
+            if (other != null && System.nanoTime() <= other.expires()) return false;
+            offers.put(target.getUniqueId(), new Request(r.action(), r.animal(), r.actor(), r.target(), r.source(),
+                    r.destination(), r.title(), System.nanoTime() + 15_000_000_000L));
+            HusbandryMessages.send(target, "offer", actor.getName(), animal.name());
+            if (r.title().owners().stream().anyMatch(o -> "coowner".equals(o.role())))
+                HusbandryMessages.send(target, "shared");
+            return true;
+        }
+        commit(repo.property, r.animal(), r.action(), r.actor().ref(), r.target().ref(), r.destination());
+        if (r.action().equals("release")) animal.setState(HusbandryAnimalState.UNTAMED);
+        HusbandryMessages.send(actor, "done", animal.name());
+        if (accepting) HusbandryMessages.send(target, "done", animal.name());
+        return true;
+    }
+
+    static void commit(HusbandryProperty property, UUID animal, String action, CharacterRef actor,
+                       CharacterRef target, UUID destination) {
+        String key = animal.toString();
+        property.change(animal, action, actor, action.equals("donate") ? destination : target, c -> {
+            switch (action) {
+                case "disband" -> update(c, "UPDATE guild_animals SET recovery=1 WHERE animal_uuid=?", key);
+                case "unshare" -> update(c, "DELETE FROM character_owners WHERE animal_uuid=? AND character_uuid=? AND role='coowner'",
+                        key, target.characterId().toString());
+                case "donate", "release", "transfer", "assign", "recover" -> {
+                    update(c, "DELETE FROM character_owners WHERE animal_uuid=? AND role='owner'", key);
+                    update(c, "DELETE FROM guild_animals WHERE animal_uuid=?", key);
+                    if (action.equals("donate")) HusbandryProperty.issue(c, animal, destination, actor);
+                    else if (action.equals("release")) update(c, "UPDATE animals SET state='untamed' WHERE uuid=?", key);
+                    else put(c, key, target, "owner");
+                }
+                default -> throw new IllegalArgumentException(action);
+            }
+        });
+    }
+}

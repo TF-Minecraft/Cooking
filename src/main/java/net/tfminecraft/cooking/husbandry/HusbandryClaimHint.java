@@ -64,13 +64,20 @@ public final class HusbandryClaimHint {
         boolean staysWild = !needsClaim(entity);
         LAST_SENT.put(player.getUniqueId(), System.currentTimeMillis());
         boolean claimable = HusbandryConfig.species(entity.getType()) != null;
-        boolean staff = HusbandryOwnershipService.isStaff(player);
-        HusbandryRepository repository = HusbandryEntities.repository();
-        int owned = repository == null ? 0 : repository.countForPlayer(player.getUniqueId());
-        for (String line : lines(HusbandryEntities.displayName(entity.getType()),
-                claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals(), staff)) {
-            player.sendMessage(line);
+        var repository = HusbandryEntities.repository();
+        if (repository == null) return;
+        int owned = repository.countForPlayer(player.getUniqueId());
+        var directory = HusbandryGuilds.get(false);
+        var ref = directory == null ? null : HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
+        if (directory != null && ref != null && directory.of(ref) != null && claimable) {
+            player.sendMessage(lines(HusbandryEntities.displayName(entity.getType()), true, untamed, staysWild,
+                    0, HusbandryConfig.maxAnimals(), false).getFirst());
+            HusbandryMessages.send(player, "wild");
+            HusbandryMessages.usage(player, repository);
+            return;
         }
+        for (String line : lines(HusbandryEntities.displayName(entity.getType()),
+                claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals(), false)) player.sendMessage(line);
     }
 
     public static void forget(UUID playerUuid) {

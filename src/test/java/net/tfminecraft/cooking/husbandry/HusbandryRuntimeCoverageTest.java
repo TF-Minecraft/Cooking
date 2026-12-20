@@ -419,7 +419,9 @@ class HusbandryRuntimeCoverageTest {
         final HusbandryLoaderCoverageTest.ConfigSnapshot snapshot;
         final MockedStatic<TLibs> tlibs;
         final net.tfminecraft.cooking.testsupport.TestCharacters characters;
+        final MockedStatic<HusbandryGuilds> directoryMock = mockStatic(HusbandryGuilds.class);
         Farm(Path directory) throws Exception {
+            directoryMock.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(new HusbandryGuilds(List.of()));
             this.directory = directory; snapshot = new HusbandryLoaderCoverageTest.ConfigSnapshot(); previous = Cooking.plugin;
             server = MockBukkit.mock(); world = addWorld("farm"); player = server.addPlayer("Farmer"); neighbour = server.addPlayer("Neighbour"); player.teleport(new Location(world, 0, 65, 0)); neighbour.teleport(new Location(world, 1, 65, 0));
             plugin = mock(Cooking.class); when(plugin.getName()).thenReturn("Cooking"); when(plugin.namespace()).thenReturn("cooking"); when(plugin.isEnabled()).thenReturn(true); Cooking.plugin = plugin;
@@ -474,7 +476,7 @@ class HusbandryRuntimeCoverageTest {
         void own(HusbandryAnimal animal, PlayerMock owner) { animal.setState(HusbandryAnimalState.OWNED); repository.upsertAnimal(animal); repository.upsertOwner(new HusbandryOwner(animal.uuid(), owner.getUniqueId(), owner.getUniqueId(), "owner")); }
         @Override public void close() throws Exception {
             for (HusbandryAnimal animal : repository.listOwnedAnimals()) HusbandryLocator.markFound(animal.uuid());
-            HusbandryTickTask.stop(); HusbandryEntities.clearLoaded(); repository.close(); characters.close(); MockBukkit.unmock(); tlibs.close(); Cooking.plugin = previous; snapshot.close();
+            HusbandryTickTask.stop(); HusbandryEntities.clearLoaded(); repository.close(); directoryMock.closeOnDemand(); characters.close(); MockBukkit.unmock(); tlibs.close(); Cooking.plugin = previous; snapshot.close();
         }
     }
 

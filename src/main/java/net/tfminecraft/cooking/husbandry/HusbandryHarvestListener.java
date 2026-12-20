@@ -50,6 +50,10 @@ public final class HusbandryHarvestListener implements Listener {
                 return;
             }
         }
+        if (!HusbandryOwnershipService.mayHarvest(event.getPlayer(), living.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
             return;
@@ -116,6 +120,10 @@ public final class HusbandryHarvestListener implements Listener {
         if (species == null || !species.canShear()) {
             return;
         }
+        if (!HusbandryOwnershipService.mayHarvest(event.getPlayer(), living.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
             return;
@@ -133,6 +141,10 @@ public final class HusbandryHarvestListener implements Listener {
         Entity sheared = event.getEntity();
         HusbandrySpecies species = HusbandryConfig.species(sheared.getType());
         if (species == null || !species.canShear()) {
+            return;
+        }
+        if (!HusbandryOwnershipService.mayHarvest(event.getPlayer(), sheared.getUniqueId())) {
+            event.setCancelled(true);
             return;
         }
         HusbandryRepository repository = HusbandryEntities.repository();

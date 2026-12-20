@@ -52,6 +52,7 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
             sender.sendMessage(Component.text("Animal records are not available right now.", NamedTextColor.RED));
             return true;
         }
+        if (args.length > 0 && sender instanceof Player p && HusbandryActions.command(p, args, repository)) return true;
         if (args.length > 0 && !sender.hasPermission("cooking.admin")) {
             sender.sendMessage(Component.text("You can only list your own animals.", NamedTextColor.RED));
             return true;
@@ -93,12 +94,16 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
         List<Component> lines = HusbandryRoster.render(ownerName, self, rows, HusbandryConfig.maxAnimals(),
                 System.currentTimeMillis(), HusbandryLocator::isMissing);
         if (self) {
+            lines.add(1, Component.text(HusbandryMessages.text("personal", repository.countForPlayer(targetId),
+                    HusbandryConfig.maxAnimals()), net.kyori.adventure.text.format.TextColor.color(0xAAAAAA)));
             lines.set(0, Component.text("Your character's animals (" + rows.size() + ")", NamedTextColor.GOLD));
-            lines.add(1, Component.text("Account animal places: " + repository.countForPlayer(targetId)
-                    + "/" + HusbandryConfig.maxAnimals(), NamedTextColor.GRAY));
         }
         for (Component line : lines) {
             sender.sendMessage(line);
+        }
+        if (self && sender instanceof Player p) {
+            HusbandryMessages.guildUsage(p, repository);
+            HusbandryMessages.send(p, "help");
         }
         return true;
     }
