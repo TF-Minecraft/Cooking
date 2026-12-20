@@ -107,14 +107,14 @@ class HusbandryInspectionCoverageTest {
         var ordinary = click(0); listener.onClick(ordinary); assertFalse(ordinary.isCancelled());
     }
 
-    @Test void ownershipClaimsRenameEnforceCapsAndPermitStaff() {
+    @Test void ownershipClaimsRenameEnforceCapsIncludingStaff() {
         Cow first = f.spawn(Cow.class), second = f.spawn(Cow.class), third = f.spawn(Cow.class); HusbandryAnimal a = f.record(first), b = f.record(second), c = f.record(third);
         assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.claimOwner(f.player, a, first, "  Bessie  ")); assertEquals("Bessie", a.name()); assertEquals("Bessie", first.getCustomName());
         assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.claimOwner(f.player, a, first, "  Renamed  ")); assertEquals("Renamed", f.repository.getAnimal(a.uuid()).orElseThrow().name());
         assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.claimOwner(f.neighbour, a, first, "Steal"));
         assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.claimOwner(f.player, b, second, "???")); assertEquals("Cow", b.name());
         assertFalse(HusbandryOwnershipService.canAccept(f.player)); assertEquals(HusbandryOwnershipService.Result.AT_CAP, HusbandryOwnershipService.claimOwner(f.player, c, third, "Third")); assertFalse(HusbandryOwnershipService.hasAnyOwner(c.uuid()));
-        f.player.setOp(true); assertTrue(HusbandryOwnershipService.canAccept(f.player)); assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.claimOwner(f.player, c, third, "Third")); assertEquals(3, f.repository.countForPlayer(f.player.getUniqueId()));
+        f.player.setOp(true); assertFalse(HusbandryOwnershipService.canAccept(f.player)); assertEquals(HusbandryOwnershipService.Result.AT_CAP, HusbandryOwnershipService.claimOwner(f.player, c, third, "Third")); assertEquals(2, f.repository.countForPlayer(f.player.getUniqueId()));
         assertFalse(HusbandryOwnershipService.isOwner((Player) null, a.uuid())); assertFalse(HusbandryOwnershipService.isOwner((net.tfminecraft.tlibs.character.CharacterRef) null, a.uuid())); assertFalse(HusbandryOwnershipService.isOwner(new net.tfminecraft.tlibs.character.CharacterRef(f.player.getUniqueId(), f.player.getUniqueId()), null)); assertFalse(HusbandryOwnershipService.hasAnyOwner(null)); assertFalse(HusbandryOwnershipService.isStaff(null));
     }
 
@@ -123,12 +123,17 @@ class HusbandryInspectionCoverageTest {
         assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal)); f.own(animal, f.player);
         var stranger = f.server.addPlayer("Stranger"); f.characters.activate(stranger, stranger.getUniqueId()); assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.addCoOwner(stranger, f.neighbour, animal));
         f.own(f.offline("COW", "One"), f.neighbour); f.own(f.offline("COW", "Two"), f.neighbour);
-        assertEquals(HusbandryOwnershipService.Result.TARGET_AT_CAP, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal));
-        f.neighbour.setOp(true); assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal)); assertEquals(HusbandryOwnershipService.Result.ALREADY_TARGET_OWNER, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal));
-        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(f.player, animal)); assertEquals(HusbandryAnimalState.OWNED, f.repository.getAnimal(animal.uuid()).orElseThrow().state());
-        assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.removeSelf(f.player, animal));
-        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(f.neighbour, animal)); assertEquals(HusbandryAnimalState.UNTAMED, f.repository.getAnimal(animal.uuid()).orElseThrow().state()); assertTrue(HusbandryOwnershipService.listOwners(animal.uuid()).isEmpty());
-        f.own(animal, f.player); assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.addCoOwner(stranger, stranger, animal)); assertEquals("coowner", f.repository.listOwners(animal.uuid()).stream().filter(o -> o.playerUuid().equals(stranger.getUniqueId())).findFirst().orElseThrow().role());
+        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal));
+        assertEquals(2, f.repository.countForPlayer(f.neighbour.getUniqueId()));
+        assertEquals(HusbandryOwnershipService.Result.ALREADY_TARGET_OWNER, HusbandryOwnershipService.addCoOwner(f.player, f.neighbour, animal));
+        assertEquals(HusbandryOwnershipService.Result.HELD_OWNER, HusbandryOwnershipService.removeSelf(f.player, animal));
+        assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.addCoOwner(stranger, stranger, animal));
+        assertEquals(HusbandryOwnershipService.Result.NOT_OWNER, HusbandryOwnershipService.addCoOwner(f.neighbour, stranger, animal));
+        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(f.neighbour, animal));
+        assertEquals(HusbandryAnimalState.OWNED, f.repository.getAnimal(animal.uuid()).orElseThrow().state());
+        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(f.player, animal));
+        assertEquals(HusbandryAnimalState.UNTAMED, f.repository.getAnimal(animal.uuid()).orElseThrow().state());
+        assertTrue(HusbandryOwnershipService.listOwners(animal.uuid()).isEmpty());
     }
 
     @Test void ownershipUnavailableArgumentsAndNamingFallbacksAreSafe() {

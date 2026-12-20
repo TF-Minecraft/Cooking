@@ -27,13 +27,9 @@ public final class HusbandryStateDisplay {
         removeLegacyTextDisplays(entity);
         String baseName = resolveBaseName(animal, entity);
         String suffix = afflictionSuffix(animal);
-        if (suffix == null) {
-            entity.setCustomName(baseName);
-            entity.setCustomNameVisible(false);
-            return;
-        }
-        entity.setCustomName(baseName + " " + suffix);
-        entity.setCustomNameVisible(true);
+        String label = suffix == null ? baseName : baseName + " " + suffix;
+        if (!java.util.Objects.equals(label, entity.getCustomName())) entity.setCustomName(label);
+        if (entity.isCustomNameVisible() != (suffix != null)) entity.setCustomNameVisible(suffix != null);
     }
 
     public static void removeAll(LivingEntity entity) {

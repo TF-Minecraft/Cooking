@@ -55,9 +55,15 @@ public final class HusbandryLeashListener implements Listener {
         return isLead(player, hand);
     }
 
+    static boolean hasLeashRights(Player player, UUID animal) {
+        return HusbandryOwnershipService.canManage(player, animal)
+                || HusbandryOwnershipService.isOwner(player, animal)
+                        && HusbandryOwnershipService.canUse(player, animal);
+    }
+
     static boolean canBypassTiedProtection(Player player, LivingEntity animal) {
         UUID id = animal.getUniqueId();
-        return HusbandryOwnershipService.isOwner(player, id)
+        return hasLeashRights(player, id)
                 || HusbandryOwnershipService.isStaff(player)
                 || HusbandryLeashBridge.canStealLeashed(player, animal);
     }
@@ -236,7 +242,7 @@ public final class HusbandryLeashListener implements Listener {
 
     private static boolean isNonOwnerAction(Player actor, UUID animalId) {
         return HusbandryOwnershipService.hasAnyOwner(animalId)
-                && !HusbandryOwnershipService.isOwner(actor, animalId);
+                && !hasLeashRights(actor, animalId);
     }
 
     private static String staffTag(Player actor) {
@@ -314,7 +320,9 @@ public final class HusbandryLeashListener implements Listener {
 
     private static String formatOwners(UUID animalId) {
         List<HusbandryOwner> owners = HusbandryOwnershipService.listOwners(animalId);
-        return owners.stream()
+        var repo = HusbandryEntities.repository();
+        var asset = repo == null ? null : repo.property.title(animalId).asset();
+        return (asset == null ? "" : "guild=" + asset.guild() + " ") + owners.stream()
                 .map(o -> o.characterUuid() != null ? o.playerUuid() + "/" + o.characterUuid() : String.valueOf(o.playerUuid()))
                 .collect(Collectors.joining(","));
     }

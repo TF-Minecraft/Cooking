@@ -122,8 +122,8 @@ public final class HusbandryBreedListener implements Listener {
         if (HusbandryOwnershipService.isStaff(player)) {
             return true;
         }
-        return HusbandryOwnershipService.isOwner(player, mother.getUniqueId())
-                && HusbandryOwnershipService.isOwner(player, father.getUniqueId());
+        return HusbandryOwnershipService.canUse(player, mother.getUniqueId())
+                && HusbandryOwnershipService.canUse(player, father.getUniqueId());
     }
 
     private static BlockReason cannotBreed(Entity entity) {

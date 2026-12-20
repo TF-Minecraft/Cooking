@@ -42,6 +42,7 @@ class HusbandryListenersCoverageTest {
     private HusbandryRepository repository;
     private HusbandryLoaderCoverageTest.ConfigSnapshot configSnapshot;
     private final List<MockedStatic<?>> mocks = new ArrayList<>();
+    private MockedStatic<HusbandryGuilds> groups;
     private MockedStatic<HusbandryHarvest> harvestApi;
     private YamlConfiguration config;
     private final HusbandryBreedListener breeding = new HusbandryBreedListener();
@@ -49,6 +50,8 @@ class HusbandryListenersCoverageTest {
     private final HusbandryTamingListener taming = new HusbandryTamingListener();
 
     @BeforeEach void setUp() throws Exception {
+        groups = scoped(HusbandryGuilds.class);
+        groups.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(new HusbandryGuilds(List.of()));
         configSnapshot = new HusbandryLoaderCoverageTest.ConfigSnapshot(); oldPlugin = Cooking.plugin;
         server = MockBukkit.mock(); world = server.addSimpleWorld("farm"); player = server.addPlayer("Farmer"); target = server.addPlayer("Neighbour");
         player.teleport(new Location(world, 0, 65, 0)); target.teleport(new Location(world, 2, 65, 0));
@@ -262,10 +265,58 @@ class HusbandryListenersCoverageTest {
         Wolf wolf = spawn(Wolf.class); wolf.setTamed(true); hold(namedTag("Wolfie")); taming.onInteractEntity(interact(wolf)); assertTrue(repository.exists(wolf.getUniqueId())); assertTrue(player.nextMessage().contains("Tamed Wolfie"));
     }
 
+    @Test void strangerCannotMilkOrShearAndOverflowNeedsTwoClicks() {
+        Goat goat = spawn(Goat.class);
+        own(record(goat), target);
+        hold(new ItemStack(Material.SHEARS));
+        var clip = interact(goat);
+        harvest.onShearsInteract(clip);
+        assertTrue(clip.isCancelled());
+        var vanilla = shear(goat);
+        harvest.onShear(vanilla);
+        assertTrue(vanilla.isCancelled());
+        hold(new ItemStack(Material.BUCKET));
+        var milk = interact(goat);
+        harvest.onMilk(milk);
+        assertTrue(milk.isCancelled());
+
+        groups.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(null);
+        Cow cow = spawn(Cow.class);
+        hold(namedTag("Daisy"));
+        taming.onInteractEntity(interact(cow));
+        assertFalse(repository.exists(cow.getUniqueId()));
+        record(cow);
+        taming.onInteractEntity(interact(cow));
+        assertFalse(repository.hasAnyOwner(cow.getUniqueId()));
+        own(record(spawn(Cow.class)), player);
+        var released = record(spawn(Cow.class));
+        own(released, player);
+        var id = player.getUniqueId();
+        var group = new HusbandryGuilds.Guild(UUID.randomUUID(), "Farm", false, id, Map.of(id, id));
+        groups.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(new HusbandryGuilds(List.of(group)));
+        taming.onInteractEntity(interact(cow));
+        assertFalse(repository.hasAnyOwner(cow.getUniqueId()));
+        assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
+        taming.onInteractEntity(interact(cow));
+        assertEquals(group.id(), repository.property.title(cow.getUniqueId()).asset().guild());
+        assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+        var next = spawn(Cow.class);
+        taming.onInteractEntity(interact(next));
+        var denied = spawn(Cow.class);
+        own(record(denied), target);
+        taming.onInteractEntity(interact(denied));
+        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(player, released));
+        taming.onInteractEntity(interact(next));
+        assertFalse(repository.hasAnyOwner(next.getUniqueId()));
+        assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+        taming.onInteractEntity(interact(next));
+        assertEquals(id, repository.property.title(next.getUniqueId()).primary().ownerId());
+    }
+
     @Test void tamingRejectsWildAndRecordedAnimalsAtCapacityAndAnimalsOwnedByOthers() {
         own(record(spawn(Cow.class)), player); own(record(spawn(Cow.class)), player); hold(namedTag("Too many"));
-        Cow wild = spawn(Cow.class); taming.onInteractEntity(interact(wild)); assertFalse(repository.exists(wild.getUniqueId())); assertTrue(player.nextMessage().contains("too many"));
-        Cow recorded = spawn(Cow.class); record(recorded); taming.onInteractEntity(interact(recorded)); assertTrue(player.nextMessage().contains("too many")); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
+        Cow wild = spawn(Cow.class); taming.onInteractEntity(interact(wild)); assertFalse(repository.exists(wild.getUniqueId())); assertTrue(player.nextMessage().contains("No animal places"));
+        Cow recorded = spawn(Cow.class); record(recorded); taming.onInteractEntity(interact(recorded)); assertTrue(player.nextMessage().contains("No animal places")); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
         Cow others = spawn(Cow.class); own(record(others), target); taming.onInteractEntity(interact(others)); assertTrue(player.nextMessage().contains("already has an owner"));
     }
 
@@ -295,15 +346,27 @@ class HusbandryListenersCoverageTest {
         HusbandryAnimal animal = record(spawn(Cow.class)); hold(token(animal.uuid().toString())); when(Cooking.plugin.getHusbandryRepository()).thenReturn(null); taming.onInteractEntity(interact(target)); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
     }
 
-    @Test void sharingRequiresAnOwnerAndRejectsExistingOwnersAndFullRecipients() {
+    @Test void sharingRequiresAnOwnerAndAllowsFullRecipients() {
         HusbandryAnimal animal = record(spawn(Cow.class)); hold(token(animal.uuid().toString())); taming.onInteractEntity(interact(target)); assertTrue(player.nextMessage().contains("not your animal"));
-        own(animal, player); own(animal, target); taming.onInteractEntity(interact(target)); assertTrue(player.nextMessage().contains("Already an owner"));
-        repository.deleteCharacterOwner(animal.uuid(), target.getUniqueId()); own(record(spawn(Cow.class)), target); own(record(spawn(Cow.class)), target); taming.onInteractEntity(interact(target)); assertTrue(player.nextMessage().contains("too many")); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
+        own(animal, player); repository.upsertOwner(new HusbandryOwner(animal.uuid(), target.getUniqueId(), target.getUniqueId(), "coowner")); taming.onInteractEntity(interact(target)); assertTrue(player.nextMessage().contains("Already an owner"));
+        repository.deleteCharacterOwner(animal.uuid(), target.getUniqueId()); own(record(spawn(Cow.class)), target); own(record(spawn(Cow.class)), target); taming.onInteractEntity(interact(target)); assertTrue(player.nextMessage().contains("Added")); assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
     }
 
     @Test void sharingToAnotherPlayerPersistsCoOwnershipAndConsumesOneToken() {
         HusbandryAnimal animal = record(spawn(Cow.class)); own(animal, player); hold(token(animal.uuid().toString())); taming.onInteractEntity(interact(target));
         assertTrue(HusbandryOwnershipService.isOwner(target, animal.uuid())); assertEquals(1, player.getInventory().getItemInMainHand().getAmount()); assertTrue(player.nextMessage().contains("Added Neighbour")); assertTrue(target.nextMessage().contains("co-owner"));
+    }
+
+    @Test void unsignedOldTokenNeedsRelinkingAndIsNotConsumed() {
+        var animal = record(spawn(Cow.class));
+        own(animal, target);
+        var item = token(animal.uuid().toString());
+        item.editMeta(meta -> meta.getPersistentDataContainer().remove(HusbandryKeys.ISSUER));
+        hold(item);
+        taming.onInteractEntity(interact(spawn(ItemDisplay.class)));
+        assertTrue(player.nextMessage().contains("link this token again"));
+        assertFalse(HusbandryOwnershipService.isOwner(player, animal.uuid()));
+        assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
     }
 
     @Test void aRecipientCanAcceptALinkedTokenByClickingAnyEntityOrUsingItInTheAir() {
@@ -337,7 +400,11 @@ class HusbandryListenersCoverageTest {
     private void own(HusbandryAnimal animal, Player owner) { repository.upsertOwner(new HusbandryOwner(animal.uuid(), owner.getUniqueId(), owner.getUniqueId(), "owner")); }
     private void hold(ItemStack item) { player.getInventory().setItemInMainHand(item); }
     private ItemStack namedTag(String name) { ItemStack item = new ItemStack(Material.NAME_TAG, 2); HusbandryItems.setTameName(item, name); return item; }
-    private ItemStack token(String linked) { ItemStack item = new ItemStack(Material.PAPER, 2); if (linked != null) HusbandryItems.setLinkedAnimal(item, linked, null); return item; }
+    private ItemStack token(String linked) { ItemStack item = new ItemStack(Material.PAPER, 2); if (linked != null) {
+        HusbandryItems.setLinkedAnimal(item, linked, null);
+        item.editMeta(meta -> meta.getPersistentDataContainer().set(HusbandryKeys.ISSUER,
+                org.bukkit.persistence.PersistentDataType.STRING, target.getUniqueId() + "/" + target.getUniqueId() + "/" + target.getUniqueId()));
+    } return item; }
     private PlayerInteractEntityEvent interact(Entity clicked) { return interact(clicked, EquipmentSlot.HAND); }
     private PlayerInteractEntityEvent interact(Entity clicked, EquipmentSlot hand) { return new PlayerInteractEntityEvent(player, clicked, hand); }
     private PlayerShearEntityEvent shear(Entity entity) { return new PlayerShearEntityEvent(player, entity, new ItemStack(Material.SHEARS), EquipmentSlot.HAND, List.of()); }

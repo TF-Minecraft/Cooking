@@ -124,6 +124,7 @@ public final class HusbandryRepository {
 
     private final SqliteDatabase database;
     private HusbandryOwnershipStore ownership;
+    HusbandryProperty property;
     /**
      * A relaxed save has been committed and no complete checkpoint from {@link #syncRelaxed()} has
      * followed it yet. Only that checkpoint clears this. A later synced commit usually puts the
@@ -164,6 +165,7 @@ public final class HusbandryRepository {
         database.execute(CREATE_SNAPSHOTS);
         migrateSchema();
         ownership = new HusbandryOwnershipStore(database);
+        property = new HusbandryProperty(database);
     }
 
     private void migrateSchema() {
@@ -436,17 +438,30 @@ public final class HusbandryRepository {
         if (uuid == null) {
             return;
         }
-        executeUpdate(DELETE_ANIMAL, uuid.toString());
+        mutateOwnership(() -> executeUpdate(DELETE_ANIMAL, uuid.toString()));
     }
 
-    public void upsertOwner(HusbandryOwner owner) { ownership.put(owner); }
+    private void mutateOwnership(Runnable change) {
+        synchronized (database) {
+            try { change.run(); } finally { property.invalidate(); }
+        }
+    }
+
+    public void upsertOwner(HusbandryOwner owner) { mutateOwnership(() -> ownership.put(owner)); }
+
+    static void publish(java.sql.Connection connection, HusbandryAnimal animal) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(UPSERT_ANIMAL)) {
+            bindAnimal(statement, animal);
+            statement.executeUpdate();
+        }
+    }
 
     public void saveAnimalAndOwner(HusbandryAnimal animal, HusbandryOwner owner) {
         if (!animal.uuid().equals(owner.animalUuid()) || !HusbandryOwnershipStore.recognized(owner.role())) {
             throw new IllegalArgumentException("Invalid animal ownership publication");
         }
         if (ownership.estateHeld(animal.uuid())) throw new IllegalStateException("Animal estate intent requires staff review");
-        database.runTransaction(connection -> {
+        mutateOwnership(() -> database.runTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(UPSERT_ANIMAL)) {
                 String[] before = HusbandryOwnershipStore.slot(connection, animal.uuid().toString(), owner.characterUuid().toString());
                 if (before != null && (!owner.playerUuid().toString().equals(before[0])
@@ -457,11 +472,11 @@ public final class HusbandryRepository {
             } catch (SQLException ex) {
                 throw new SqliteDatabaseException("Could not publish animal ownership", ex);
             }
-        });
+        }));
     }
 
     /** The second UUID names a character, never an account. */
-    public void deleteCharacterOwner(UUID animalUuid, UUID characterUuid) { ownership.remove(animalUuid, characterUuid); }
+    public void deleteCharacterOwner(UUID animalUuid, UUID characterUuid) { mutateOwnership(() -> ownership.remove(animalUuid, characterUuid)); }
 
     /** An account is ambiguous once several of its characters can share the same animal. */
     @Deprecated
@@ -469,18 +484,19 @@ public final class HusbandryRepository {
         throw new IllegalArgumentException("Use an explicit character owner");
     }
 
-    public int countForPlayer(UUID playerUuid) { return ownership.countAccount(playerUuid); }
+    public int countForPlayer(UUID playerUuid) { return property.personal(playerUuid); }
 
-    public List<HusbandryOwner> listOwners(UUID animalUuid) { return ownership.owners(animalUuid); }
+    public List<HusbandryOwner> listOwners(UUID animalUuid) { return property.title(animalUuid).owners(); }
 
-    public boolean hasAnyOwner(UUID animalUuid) { return ownership.hasAny(animalUuid); }
+    public boolean hasAnyOwner(UUID animalUuid) { return animalUuid != null && property.all().containsKey(animalUuid); }
     public boolean hasHeldOwner(UUID animalUuid) { return ownership.held(animalUuid); }
     public boolean accountHasAnimal(UUID account, UUID animal) { return ownership.accountHas(account, animal); }
     public boolean isEstateHeld(UUID animal) { return ownership.estateHeld(animal); }
+    int untamed() { return ownership.count("SELECT count(*) FROM animals WHERE state='untamed'"); }
     public int heldOwners() { return ownership.heldCount(); }
     public boolean migrateOwners(java.util.function.BooleanSupplier ready,
             java.util.function.Function<UUID, Optional<net.tfminecraft.tlibs.character.CharacterRef>> heirs) {
-        return ownership.migrate(ready, heirs);
+        try { return ownership.migrate(ready, heirs); } finally { property.invalidate(); }
     }
     SqliteDatabase ownershipDatabase() { return database; }
 
@@ -515,7 +531,8 @@ public final class HusbandryRepository {
                 """
                 SELECT a.*
                 FROM animals a
-                WHERE EXISTS (SELECT 1 FROM character_owners o WHERE o.animal_uuid = a.uuid)
+                WHERE EXISTS (SELECT 1 FROM guild_animals g WHERE g.animal_uuid = a.uuid)
+                   OR EXISTS (SELECT 1 FROM character_owners o WHERE o.animal_uuid = a.uuid)
                    OR EXISTS (SELECT 1 FROM owners o LEFT JOIN husbandry_owner_plan p
                      ON p.animal_uuid = o.animal_uuid AND p.account_uuid = o.player_uuid
                      WHERE o.animal_uuid = a.uuid AND (p.status IS NULL OR p.status = 'held'))
