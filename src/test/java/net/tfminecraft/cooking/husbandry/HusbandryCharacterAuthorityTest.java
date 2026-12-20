@@ -68,10 +68,11 @@ class HusbandryCharacterAuthorityTest {
         UUID characterB = UUID.randomUUID(); f.characters.activate(f.player, characterB);
         assertFalse(HusbandryOwnershipService.canAccept(f.player));
         f.repository.upsertOwner(new HusbandryOwner(animal.uuid(), f.neighbour.getUniqueId(), f.neighbour.getUniqueId(), "coowner"));
-        // Explicit resolved grant of another character's slot on the SAME animal does not consume capacity twice.
-        assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.addCoOwner(f.neighbour, f.player, animal));
-        assertTrue(HusbandryOwnershipService.isOwner(f.player, animal.uuid())); assertEquals(2, f.repository.countForPlayer(f.player.getUniqueId()));
-        assertEquals(1, f.repository.listForCharacter(new CharacterRef(f.player.getUniqueId(), characterB)).size());
+        // A held legacy slot cannot be used to mint new co-owners.
+        assertEquals(HusbandryOwnershipService.Result.HELD_OWNER, HusbandryOwnershipService.addCoOwner(f.neighbour, f.player, animal));
+        assertFalse(HusbandryOwnershipService.isOwner(f.player, animal.uuid()));
+        assertEquals(2, f.repository.countForPlayer(f.player.getUniqueId()));
+        assertTrue(f.repository.listForCharacter(new CharacterRef(f.player.getUniqueId(), characterB)).isEmpty());
         f.characters.set(f.player, null);
         assertFalse(HusbandryOwnershipService.canAccept(f.player));
         assertEquals(HusbandryOwnershipService.Result.CHARACTER_REQUIRED, HusbandryOwnershipService.claimOwner(f.player, animal, null, "Late"));

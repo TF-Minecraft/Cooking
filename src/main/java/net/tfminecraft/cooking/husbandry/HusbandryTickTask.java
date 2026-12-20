@@ -20,6 +20,10 @@ public final class HusbandryTickTask {
     /** Ticks in a row that left relaxed saves waiting for their sync before a warning is logged. */
     static final int WAITING_WARN_TICKS = 5;
 
+    static int denied;
+    private static long lastMicros, peakMicros;
+    private static final java.util.Deque<UUID> queue = new java.util.ArrayDeque<>();
+    private static int ticks;
     private static int taskId = -1;
     private static int waitingTicks;
 
@@ -30,8 +34,9 @@ public final class HusbandryTickTask {
             return;
         }
         waitingTicks = 0;
+        ticks = 0;
         taskId = Bukkit.getScheduler().runTaskTimer(
-                Cooking.plugin, HusbandryTickTask::tick, PERIOD_TICKS, PERIOD_TICKS).getTaskId();
+                Cooking.plugin, HusbandryTickTask::pulse, 1, 1).getTaskId();
     }
 
     public static void stop() {
@@ -40,22 +45,61 @@ public final class HusbandryTickTask {
         }
         Bukkit.getScheduler().cancelTask(taskId);
         taskId = -1;
+        queue.clear();
         // A reload starts the minute over: sync what waits now, not up to two minutes from the last tick.
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository != null) {
-            syncRelaxed(repository);
+            if (queue.isEmpty()) syncRelaxed(repository);
         }
+    }
+
+    static void report(org.bukkit.entity.Player player, HusbandryRepository repo) {
+        Map<String, Integer> chunks = new HashMap<>();
+        for (var animal : HusbandryEntities.snapshotLoaded()) {
+            var e = Bukkit.getEntity(animal.uuid());
+            if (e == null) continue;
+            var at = e.getLocation();
+            chunks.merge(e.getWorld().getName() + "/" + (at.getBlockX() >> 4) + "/" + (at.getBlockZ() >> 4), 1, Integer::sum);
+        }
+        HusbandryMessages.send(player, "stats", repo.property.all().size(), repo.untamed(),
+                chunks.values().stream().mapToInt(Integer::intValue).max().orElse(0), denied, lastMicros, peakMicros);
+    }
+
+    private static void pulse() {
+        if (++ticks % 20 == 0) {
+            for (var player : Bukkit.getOnlinePlayers()) {
+                var mount = player.getVehicle();
+                if (mount != null && HusbandryMounts.isMount(mount)
+                        && HusbandryOwnershipService.hasAnyOwner(mount.getUniqueId())
+                        && !HusbandryOwnershipService.isStaff(player)
+                        && !HusbandryOwnershipService.canUse(player, mount.getUniqueId(), false)) player.leaveVehicle();
+            }
+        }
+        if (ticks >= PERIOD_TICKS) {
+            ticks = 0;
+            HusbandryEntities.retryReceipts();
+            for (var animal : HusbandryEntities.snapshotLoaded()) queue.add(animal.uuid());
+        } else if (queue.isEmpty()) return;
+        long start = System.nanoTime();
+        tick();
+        lastMicros = (System.nanoTime() - start) / 1000;
+        peakMicros = Math.max(peakMicros, lastMicros);
     }
 
     private static void tick() {
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
+            queue.clear();
             return;
         }
         long now = System.currentTimeMillis();
         List<HusbandryAnimal> dirty = new ArrayList<>();
         Map<UUID, byte[]> snapshots = new HashMap<>();
-        for (HusbandryAnimal animal : HusbandryEntities.snapshotLoaded()) {
+        // Resolve at execution time so an unload, death or transfer cannot resurrect a stale row.
+        int batch = Math.max(24, (queue.size() + 99) / 100);
+        for (int i = 0; i < batch && !queue.isEmpty(); i++) {
+            var animal = HusbandryEntities.getLoaded(queue.removeFirst()).orElse(null);
+            if (animal == null) continue;
             Entity entity = Bukkit.getEntity(animal.uuid());
             if (!(entity instanceof LivingEntity) || entity.isDead()) {
                 HusbandryEntities.evict(animal.uuid());
@@ -81,11 +125,11 @@ public final class HusbandryTickTask {
         }
         if (dirty.isEmpty()) {
             // Nothing loaded to save: the load and unload saves since the last tick still get synced.
-            syncRelaxed(repository);
+            if (queue.isEmpty()) syncRelaxed(repository);
             return;
         }
         try {
-            // One synced commit a minute for the loaded animals and their snapshots.
+            // Each minute batch is durable independently of later batches.
             repository.saveLoaded(dirty, snapshots, now, false);
         } catch (SqliteDatabaseException together) {
             // A failing snapshot must not cost the animals their save: write the two apart.
@@ -100,7 +144,7 @@ public final class HusbandryTickTask {
         }
         // Whatever the save above managed or changed, the relaxed load and unload saves since the
         // last tick are put on disk now. A save that rewrites unchanged rows would not do that.
-        syncRelaxed(repository);
+        if (queue.isEmpty()) syncRelaxed(repository);
     }
 
     private static void syncRelaxed(HusbandryRepository repository) {

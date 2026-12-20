@@ -221,7 +221,7 @@ class HusbandryLeashListenerTest {
 
         try (MockedStatic<HusbandryOwnershipService> ownership = mockStatic(HusbandryOwnershipService.class)) {
             ownedByOther(ownership, horseId, stranger);
-            ownership.when(() -> HusbandryOwnershipService.isOwner(owner, horseId)).thenReturn(true);
+            ownership.when(() -> HusbandryOwnershipService.canManage(owner, horseId)).thenReturn(true);
             ownership.when(() -> HusbandryOwnershipService.isStaff(staff)).thenReturn(true);
             ownership.when(() -> HusbandryOwnershipService.listOwners(horseId)).thenReturn(owners);
             ownership.when(() -> HusbandryOwnershipService.hasAnyOwner(wildCowId)).thenReturn(false);
@@ -342,7 +342,7 @@ class HusbandryLeashListenerTest {
 
         try (MockedStatic<HusbandryOwnershipService> ownership = mockStatic(HusbandryOwnershipService.class)) {
             ownedByOther(ownership, horseId, stranger);
-            ownership.when(() -> HusbandryOwnershipService.isOwner(owner, horseId)).thenReturn(true);
+            ownership.when(() -> HusbandryOwnershipService.canManage(owner, horseId)).thenReturn(true);
             ownership.when(() -> HusbandryOwnershipService.hasAnyOwner(wildId)).thenReturn(false);
             ownership.when(() -> HusbandryOwnershipService.listOwners(horseId)).thenReturn(owners);
 
@@ -392,7 +392,7 @@ class HusbandryLeashListenerTest {
             UUID animalId,
             Player actor) {
         ownership.when(() -> HusbandryOwnershipService.hasAnyOwner(animalId)).thenReturn(true);
-        ownership.when(() -> HusbandryOwnershipService.isOwner(actor, animalId)).thenReturn(false);
+        ownership.when(() -> HusbandryOwnershipService.canManage(actor, animalId)).thenReturn(false);
         ownership.when(() -> HusbandryOwnershipService.isStaff(actor)).thenReturn(false);
     }
 

@@ -209,7 +209,7 @@ public final class HusbandryLocator {
 
     /** Deletes the animal and its owners, or returns null without mutation for an estate hold. */
     static String deleteGhost(HusbandryRepository repository, HusbandryAnimal animal) {
-        if (repository.isEstateHeld(animal.uuid())) {
+        if (repository.isEstateHeld(animal.uuid()) || repository.property.title(animal.uuid()).asset() != null) {
             MISSING.add(animal.uuid());
             return null;
         }

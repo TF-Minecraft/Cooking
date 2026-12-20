@@ -36,7 +36,7 @@ public final class HusbandryMountListener implements Listener {
             HusbandryClaimHint.remind(player, mount);
             return;
         }
-        if (HusbandryOwnershipService.isOwner(player, mount.getUniqueId())
+        if (HusbandryOwnershipService.canUse(player, mount.getUniqueId())
                 || HusbandryOwnershipService.isStaff(player)) {
             return;
         }
@@ -55,6 +55,8 @@ public final class HusbandryMountListener implements Listener {
         if (open != null && open.getHolder() instanceof HusbandryInspectHolder holder
                 && holder.belongsTo(event.getSession())) player.closeInventory();
         HusbandryClaimHint.forget(player.getUniqueId());
+        HusbandryActions.forget(player.getUniqueId());
+        HusbandryOwnershipService.forget(player.getUniqueId());
     }
 
     @EventHandler
@@ -62,17 +64,30 @@ public final class HusbandryMountListener implements Listener {
         if (!HusbandryIdentity.current(event.getSession(), event.getPlayer())) return;
         Entity vehicle = event.getPlayer().getVehicle();
         if (vehicle != null && HusbandryOwnershipService.hasAnyOwner(vehicle.getUniqueId())
-                && !HusbandryOwnershipService.isOwner(event.getPlayer(), vehicle.getUniqueId())
+                && !HusbandryOwnershipService.canUse(event.getPlayer(), vehicle.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(event.getPlayer())) event.getPlayer().leaveVehicle();
     }
 
     /** Vanilla sitting, feeding and mount-inventory interactions cannot use an account's tame owner. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void protectInteract(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (event.getRightClicked() instanceof LivingEntity animal && HusbandryOwnershipService.hasAnyOwner(animal.getUniqueId())) {
+            var item = event.getPlayer().getInventory().getItem(event.getHand());
+            if (item != null && (item.getType() == org.bukkit.Material.NAME_TAG
+                    || item.getType() == org.bukkit.Material.SHEARS && !(animal instanceof org.bukkit.entity.Sheep)
+                            && !(animal instanceof org.bukkit.entity.Goat) && !(animal instanceof org.bukkit.entity.MushroomCow)
+                    || item.getType().name().endsWith("_HARNESS")
+                    || item.getType() == org.bukkit.Material.SADDLE || item.getType() == org.bukkit.Material.CHEST
+                    || item.getType().name().endsWith("_ARMOR") || item.getType().name().endsWith("_CARPET"))
+                    && !HusbandryOwnershipService.canManage(event.getPlayer(), animal.getUniqueId())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
         if (event.getRightClicked() instanceof org.bukkit.entity.Tameable
                 && event.getRightClicked() instanceof LivingEntity living
                 && HusbandryOwnershipService.hasAnyOwner(living.getUniqueId())
-                && !HusbandryOwnershipService.isOwner(event.getPlayer(), living.getUniqueId())
+                && !HusbandryOwnershipService.canUse(event.getPlayer(), living.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(event.getPlayer())
                 && !HusbandryLeashListener.isAllowedLeashInteract(event.getPlayer(), living, event.getHand())) {
             event.setCancelled(true);
@@ -81,6 +96,12 @@ public final class HusbandryMountListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void protectTame(EntityTameEvent event) {
+        if (event.getOwner() instanceof Player player && HusbandryConfig.species(event.getEntity().getType()) != null
+                && !HusbandryOwnershipService.hasAnyOwner(event.getEntity().getUniqueId())
+                && !HusbandryOwnershipService.canAccept(player)) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getOwner() instanceof Player player
                 && HusbandryOwnershipService.hasAnyOwner(event.getEntity().getUniqueId())
                 && !HusbandryOwnershipService.isOwner(player, event.getEntity().getUniqueId())
@@ -96,7 +117,30 @@ public final class HusbandryMountListener implements Listener {
     }
 
     @EventHandler
+    public void protectInventory(org.bukkit.event.inventory.InventoryOpenEvent event) {
+        if (blocked(event.getPlayer(), event.getInventory())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void protectClicks(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (blocked(event.getWhoClicked(), event.getInventory())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void protectDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (blocked(event.getWhoClicked(), event.getInventory())) event.setCancelled(true);
+    }
+
+    private static boolean blocked(org.bukkit.entity.HumanEntity viewer, org.bukkit.inventory.Inventory inventory) {
+        return viewer instanceof Player player && inventory.getHolder() instanceof LivingEntity animal
+                && !(animal instanceof Player) && HusbandryOwnershipService.hasAnyOwner(animal.getUniqueId())
+                && !HusbandryOwnershipService.canManage(player, animal.getUniqueId());
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         HusbandryClaimHint.forget(event.getPlayer().getUniqueId());
+        HusbandryActions.forget(event.getPlayer().getUniqueId());
+        HusbandryOwnershipService.forget(event.getPlayer().getUniqueId());
     }
 }

@@ -41,7 +41,7 @@ public final class HusbandryCareListener implements Listener {
         }
 
         event.setCancelled(true);
-        if (!HusbandryOwnershipService.isOwner(player, living.getUniqueId())
+        if (!HusbandryOwnershipService.canUse(player, living.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(player)) {
             player.sendMessage("§cThis is not your animal.");
             return;

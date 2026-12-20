@@ -15,5 +15,7 @@ public final class HusbandryKeys {
     public static final NamespacedKey LINKED_ANIMAL =
             new NamespacedKey(Cooking.plugin, "linked_animal");
 
+    static final NamespacedKey ISSUER = new NamespacedKey(Cooking.plugin, "animal_issuer");
+
     private HusbandryKeys() {}
 }

@@ -144,7 +144,7 @@ public final class HusbandryMounts {
 
     public static void setJump(Entity entity, double jump) {
         if (entity instanceof AbstractHorse horse) {
-            horse.setJumpStrength(jump);
+            if (Math.abs(horse.getJumpStrength() - jump) >= 1e-7) horse.setJumpStrength(jump);
         }
     }
 
