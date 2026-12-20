@@ -30,7 +30,7 @@ public final class HusbandryOwnershipService {
     }
 
     private record Pending(Object session, UUID animal, UUID guild, String name, long expires) {}
-    private static final Map<UUID, Pending> warnings = new HashMap<>();
+    private static final Map<UUID, Map<UUID, Pending>> warnings = new HashMap<>();
 
     static void forget(UUID account) { warnings.remove(account); }
 
@@ -108,7 +108,10 @@ public final class HusbandryOwnershipService {
         synchronized (repository.ownershipDatabase()) {
             UUID id = animal.uuid();
             var ref = session.ref();
-            var pending = warnings.remove(ref.ownerId());
+            var accountWarnings = warnings.computeIfAbsent(ref.ownerId(), ignored -> new HashMap<>());
+            long now = System.nanoTime();
+            accountWarnings.values().removeIf(w -> now > w.expires());
+            var pending = accountWarnings.get(id);
             if (repository.isEstateHeld(id) || repository.hasHeldOwner(id)) return Result.HELD_OWNER;
             if (repository.hasAnyOwner(id)) {
                 if (!canManage(player, id)) return Result.NOT_OWNER;
@@ -121,14 +124,16 @@ public final class HusbandryOwnershipService {
             boolean personal = repository.countForPlayer(ref.ownerId()) < HusbandryConfig.maxAnimals();
             if (!repository.property.fits(directory, repository.property.title(id), ref, personal)) return Result.AT_CAP;
             UUID guild = personal ? null : directory.of(ref).id();
-            long now = System.nanoTime();
-            if (personal && pending != null && id.equals(pending.animal()) && now <= pending.expires())
+            if (personal && pending != null) {
+                accountWarnings.remove(id);
                 return Result.CHANGED;
+            }
             if (!personal && (pending == null || !session.equals(pending.session()) || !id.equals(pending.animal())
                     || !guild.equals(pending.guild()) || !name.equals(pending.name()) || now > pending.expires())) {
-                warnings.put(ref.ownerId(), new Pending(session, id, guild, name, now + 15_000_000_000L));
+                accountWarnings.put(id, new Pending(session, id, guild, name, now + 15_000_000_000L));
                 return Result.CONFIRM;
             }
+            accountWarnings.remove(id);
             String oldName = animal.name();
             var state = animal.state();
             animal.setName(sanitizeName(name, animal, entity));

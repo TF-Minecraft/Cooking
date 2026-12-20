@@ -181,11 +181,25 @@ final class HusbandryProperty {
                 // A failed auto-commit reset can follow a successful COMMIT. An independent
                 // reader cannot see an uncommitted audit row on the writer connection.
                 if (receipt[0] == null || !committed(receipt[0], animal)) throw failure;
+                restoreWriter();
                 java.util.logging.Logger.getLogger("Cooking").log(java.util.logging.Level.WARNING,
                         "Animal change committed but transaction cleanup failed for " + animal, failure);
             } finally {
                 invalidate();
             }
+        }
+    }
+
+    private void restoreWriter() {
+        try {
+            var writer = db.getConnection();
+            if (!writer.getAutoCommit()) writer.setAutoCommit(true);
+        } catch (SQLException | RuntimeException failure) {
+            // The audit reader already proved the commit. Never report a rollback here.
+            java.util.logging.Logger.getLogger("Cooking").log(java.util.logging.Level.SEVERE,
+                    "Cannot restore animal database writer after commit. Restart Cooking before further writes.", failure);
+            try { db.close(); }
+            catch (RuntimeException closeFailure) { failure.addSuppressed(closeFailure); }
         }
     }
 
@@ -195,7 +209,7 @@ final class HusbandryProperty {
                     receipt, animal.toString()) == 1;
         } catch (SQLException | RuntimeException ex) {
             // No later minute save may publish a guessed pre-transaction state.
-            HusbandryEntities.evict(animal);
+            HusbandryEntities.uncertain(animal);
             throw new SqliteDatabaseException("Cannot verify ownership commit", ex);
         }
     }

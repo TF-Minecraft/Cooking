@@ -50,6 +50,51 @@ class HusbandryGuildTest {
         assertTrue(HusbandryActions.command(player, args, repo));
     }
 
+    String confirmation(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
+        String line;
+        while ((line = player.nextMessage()) != null) {
+            var match = java.util.regex.Pattern.compile("/animals confirm ([a-f0-9]{8})").matcher(line);
+            if (match.find()) return match.group(1);
+        }
+        throw new AssertionError("Missing confirmation");
+    }
+
+    void confirm(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
+        command(player, "confirm", confirmation(player));
+    }
+
+    @Test void delayedConfirmationCannotReleaseAnotherAnimal() {
+        var other = farm.ownedOffline("Other");
+        command(farm.player, "donate", cow.uuid().toString());
+        String old = confirmation(farm.player);
+        command(farm.player, "release", other.uuid().toString());
+        command(farm.player, "confirm", old);
+        command(farm.player, "confirm");
+        assertEquals(a, property.title(other.uuid()).primary());
+        confirm(farm.player);
+        assertFalse(repo.hasAnyOwner(other.uuid()));
+    }
+
+    @Test void receiptRetryResumesAfterAReadFailureWithoutChunkReload() {
+        var live = farm.record(farm.spawn(Cow.class));
+        HusbandryEntities.uncertain(live.uuid());
+        doThrow(new net.tfminecraft.tlibs.database.SqliteDatabaseException("busy"))
+                .doCallRealMethod().when(repo).getAnimal(live.uuid());
+        HusbandryEntities.retryReceipts();
+        assertTrue(HusbandryEntities.getLoaded(live.uuid()).isEmpty());
+        HusbandryEntities.retryReceipts();
+        assertEquals(live.uuid(), HusbandryEntities.getLoaded(live.uuid()).orElseThrow().uuid());
+        HusbandryEntities.uncertain(live.uuid());
+        assertSame(HusbandryEntities.lookup(live.uuid()).orElseThrow(), HusbandryEntities.getLoaded(live.uuid()).orElseThrow());
+    }
+
+    @Test void receiptRetryDropsOfflineAnimals() {
+        HusbandryEntities.putLoaded(cow);
+        HusbandryEntities.uncertain(cow.uuid());
+        HusbandryEntities.retryReceipts();
+        assertTrue(HusbandryEntities.getLoaded(cow.uuid()).isEmpty());
+    }
+
     void accept(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
         String line;
         while ((line = player.nextMessage()) != null) {
@@ -65,7 +110,7 @@ class HusbandryGuildTest {
 
     void donate() {
         command(farm.player, "donate", cow.uuid().toString());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertEquals(guild, property.title(cow.uuid()).asset().guild());
         assertTrue(property.authority(cow.uuid()).startsWith(guild.toString()));
     }
@@ -93,7 +138,7 @@ class HusbandryGuildTest {
         assertTrue(HusbandryOwnershipService.canUse(farm.neighbour, cow.uuid()));
         assertEquals(0, property.usage(directory, guild));
         command(farm.player, "unshare", cow.uuid().toString(), farm.neighbour.getName());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertFalse(HusbandryOwnershipService.canUse(farm.neighbour, cow.uuid()));
     }
 
@@ -136,7 +181,7 @@ class HusbandryGuildTest {
         assertNull(HusbandryActions.selected(player, new String[]{"recover", "invalid"}, true));
         command(farm.player, "guild");
         command(farm.player, "transfer", cow.uuid().toString(), farm.neighbour.getName());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         members(guild, a, a);
         accept(farm.neighbour);
         assertEquals(a, property.title(cow.uuid()).primary());
@@ -144,17 +189,17 @@ class HusbandryGuildTest {
         donate();
         command(farm.player, "guild");
         command(farm.player, "assign", cow.uuid().toString(), farm.neighbour.getName());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertNotNull(property.title(cow.uuid()).asset());
         accept(farm.neighbour);
         assertEquals(b, property.title(cow.uuid()).primary());
         assertEquals(OK, HusbandryOwnershipService.addCoOwner(farm.neighbour, farm.player, cow));
         command(farm.neighbour, "transfer", cow.uuid().toString(), farm.player.getName());
-        command(farm.neighbour, "confirm");
+        confirm(farm.neighbour);
         accept(farm.player);
         assertEquals(a, property.title(cow.uuid()).primary());
         command(farm.player, "release", cow.uuid().toString());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertFalse(repo.hasAnyOwner(cow.uuid()));
         assertEquals(HusbandryAnimalState.UNTAMED, repo.getAnimal(cow.uuid()).orElseThrow().state());
     }
@@ -172,10 +217,10 @@ class HusbandryGuildTest {
         command(farm.player, "recovery");
         assertFalse(HusbandryOwnershipService.canManage(farm.player, cow.uuid()));
         command(farm.player, "disband", cow.uuid().toString());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertTrue(property.title(cow.uuid()).asset().recovery());
         command(farm.player, "recover", cow.uuid().toString(), farm.neighbour.getName());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         accept(farm.neighbour);
         assertEquals(b, property.title(cow.uuid()).primary());
         assertEquals(3, scalar(repo.ownershipDatabase().getConnection(), "SELECT count(*) FROM animal_audit"));
@@ -198,7 +243,7 @@ class HusbandryGuildTest {
         farm.characters.set(farm.neighbour, null);
         command(farm.player, "unshare", cow.uuid().toString(), "unknown");
         command(farm.player, "unshare", cow.uuid().toString(), b.characterId().toString());
-        command(farm.player, "confirm");
+        confirm(farm.player);
         assertFalse(property.title(cow.uuid()).explicit(b));
         donate();
         var living = mock(org.bukkit.entity.LivingEntity.class);
@@ -224,16 +269,38 @@ class HusbandryGuildTest {
         assertTrue(HusbandryEntities.getLoaded(cow.uuid()).isEmpty());
     }
 
-    @Test void cleanupFailureAfterCommitKeepsLiveClaimAndRefreshesIndex() {
+    @Test void brokenWriterIsRetiredWithoutReversingCommittedTitle() throws Exception {
+        var db = spy(repo.ownershipDatabase());
+        var store = new HusbandryProperty(db);
+        var writer = spy(db.getConnection());
+        doThrow(new java.sql.SQLException("reset")).when(writer).getAutoCommit();
+        doThrow(new IllegalStateException("closed")).when(db).close();
+        doAnswer(call -> {
+            call.callRealMethod();
+            doReturn(writer).when(db).getConnection();
+            throw new net.tfminecraft.tlibs.database.SqliteDatabaseException("reset failed");
+        }).when(db).runTransaction(any());
+        HusbandryActions.commit(store, cow.uuid(), "donate", a, a, guild);
+        verify(db).close();
+        assertThrows(net.tfminecraft.tlibs.database.SqliteDatabaseException.class, () -> store.title(cow.uuid()));
+        try (var independent = java.sql.DriverManager.getConnection(repo.ownershipDatabase().getConnection().getMetaData().getURL())) {
+            assertEquals(1, scalar(independent, "SELECT COUNT(*) FROM guild_animals WHERE animal_uuid=? AND guild_uuid=?",
+                    cow.uuid().toString(), guild.toString()));
+        }
+    }
+
+    @Test void cleanupFailureAfterCommitKeepsLiveClaimAndRefreshesIndex() throws Exception {
         var db = spy(repo.ownershipDatabase());
         var wild = farm.offline("COW", "Wild");
         repo.property = new HusbandryProperty(db);
         assertFalse(repo.hasAnyOwner(wild.uuid()));
         doAnswer(call -> {
             call.callRealMethod();
+            db.getConnection().setAutoCommit(false);
             throw new net.tfminecraft.tlibs.database.SqliteDatabaseException("reset failed");
         }).when(db).runTransaction(any());
         assertEquals(OK, HusbandryOwnershipService.claimOwner(farm.player, wild, null, "Saved"));
+        assertTrue(db.getConnection().getAutoCommit());
         assertEquals("Saved", wild.name());
         assertEquals(HusbandryAnimalState.OWNED, wild.state());
         assertEquals(a, repo.property.title(wild.uuid()).primary());
@@ -270,11 +337,11 @@ class HusbandryGuildTest {
         var last = HusbandryEntities.snapshotLoaded().getLast();
         HusbandryTickTask.start();
         farm.server.getScheduler().performTicks(1200);
-        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(false));
         HusbandryEntities.evict(last.uuid());
         repo.deleteAnimal(last.uuid());
         farm.server.getScheduler().performTicks(2);
-        verify(repo, times(2)).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
+        verify(repo, times(2)).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(false));
         verify(repo).saveLoaded(argThat(rows -> rows.size() == 4), anyMap(), anyLong(), eq(false));
         verify(repo).syncRelaxed();
         assertFalse(repo.exists(last.uuid()));

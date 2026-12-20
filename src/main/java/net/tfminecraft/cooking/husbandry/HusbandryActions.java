@@ -65,9 +65,9 @@ final class HusbandryActions {
         if (accepting || action.equals("confirm")) {
             var requests = accepting ? offers : pending;
             Request request = requests.get(player.getUniqueId());
-            if (accepting && (request == null || args.length != 2 || !request.code().equals(args[1]))) return false;
+            if (request == null || args.length != 2 || !request.code().equals(args[1])) return false;
             requests.remove(player.getUniqueId());
-            if (request == null || System.nanoTime() > request.expires()
+            if (System.nanoTime() > request.expires()
                     || !actor.equals(accepting ? request.target() : request.actor())) return false;
             return complete(repo, directory, request, accepting);
         }
@@ -99,12 +99,12 @@ final class HusbandryActions {
         }
         var dest = directory.of(target.ref());
         Request request = new Request(action, animal, actor, target, title.group(directory),
-                dest == null ? null : dest.id(), title, System.nanoTime() + 15_000_000_000L, revoke, null);
+                dest == null ? null : dest.id(), title, System.nanoTime() + 15_000_000_000L, revoke, UUID.randomUUID().toString().substring(0, 8));
         if (!allowed(repo, directory, request, staff)) return false;
         pending.put(player.getUniqueId(), request);
         String label = repo.getAnimal(animal).orElseThrow().name();
         HusbandryMessages.send(player, "confirm", action, label,
-                action.equals("donate") ? dest.name() : HusbandryIdentity.name(revoke == null ? target.ref() : revoke));
+                action.equals("donate") ? dest.name() : HusbandryIdentity.name(revoke == null ? target.ref() : revoke), request.code());
         if (title.owners().stream().anyMatch(o -> "coowner".equals(o.role())))
             HusbandryMessages.send(player, "shared");
         return true;

@@ -302,6 +302,9 @@ class HusbandryListenersCoverageTest {
         assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
         var next = spawn(Cow.class);
         taming.onInteractEntity(interact(next));
+        var denied = spawn(Cow.class);
+        own(record(denied), target);
+        taming.onInteractEntity(interact(denied));
         assertEquals(HusbandryOwnershipService.Result.OK, HusbandryOwnershipService.removeSelf(player, released));
         taming.onInteractEntity(interact(next));
         assertFalse(repository.hasAnyOwner(next.getUniqueId()));
