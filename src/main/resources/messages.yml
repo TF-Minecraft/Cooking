@@ -5,7 +5,7 @@ animals:
   personal: 'Personal animals across your account: %s/%s'
   capacity: '%s animals including personal animals: %s/%s'
   asset: 'Guild property of %s, originally claimed by %s'
-  confirm: 'Confirm %s of %s to %s within 15 seconds with /animals confirm.'
+  confirm: 'Confirm %s of %s to %s within 15 seconds with /animals confirm %s.'
   offer: '%s offers you %s. Use /animals accept %s within 15 seconds to take personal ownership.'
   done: 'Animal ownership updated for %s.'
   denied: 'Cannot complete that action. Check ownership, character, available places and any pending offer.'

@@ -77,6 +77,7 @@ public final class HusbandryTickTask {
         }
         if (ticks >= PERIOD_TICKS) {
             ticks = 0;
+            HusbandryEntities.retryReceipts();
             for (var animal : HusbandryEntities.snapshotLoaded()) queue.add(animal.uuid());
         } else if (queue.isEmpty()) return;
         long start = System.nanoTime();
@@ -128,8 +129,8 @@ public final class HusbandryTickTask {
             return;
         }
         try {
-            // Intermediate batches use the unload save path. The final batch syncs them together.
-            repository.saveLoaded(dirty, snapshots, now, !queue.isEmpty());
+            // Each minute batch is durable independently of later batches.
+            repository.saveLoaded(dirty, snapshots, now, false);
         } catch (SqliteDatabaseException together) {
             // A failing snapshot must not cost the animals their save: write the two apart.
             Bukkit.getLogger().warning("[Cooking] Husbandry tick save failed as a whole, saving animals and snapshots apart: "

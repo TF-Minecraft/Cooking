@@ -20,7 +20,24 @@ public final class HusbandryEntities {
 
     private static final Map<UUID, HusbandryAnimal> LOADED = new ConcurrentHashMap<>();
 
+    private static final Set<UUID> RETRY = ConcurrentHashMap.newKeySet();
+
     private HusbandryEntities() {}
+
+    static void uncertain(UUID id) {
+        if (LOADED.remove(id) != null) RETRY.add(id);
+    }
+
+    static void retryReceipts() {
+        for (UUID id : Set.copyOf(RETRY)) {
+            try {
+                if (org.bukkit.Bukkit.getEntity(id) instanceof LivingEntity) lookup(id);
+                else RETRY.remove(id);
+            } catch (net.tfminecraft.tlibs.database.SqliteDatabaseException unavailable) {
+                return; // Leave the remaining IDs queued for the next minute.
+            }
+        }
+    }
 
     public static Set<UUID> loadedIds() {
         return Collections.unmodifiableSet(LOADED.keySet());
@@ -41,11 +58,13 @@ public final class HusbandryEntities {
         if (animal == null || animal.uuid() == null) {
             return;
         }
+        RETRY.remove(animal.uuid());
         LOADED.put(animal.uuid(), animal);
     }
 
     public static void evict(UUID uuid) {
         if (uuid != null) {
+            RETRY.remove(uuid);
             LOADED.remove(uuid);
         }
     }
@@ -55,6 +74,7 @@ public final class HusbandryEntities {
     }
 
     public static void clearLoaded() {
+        RETRY.clear();
         LOADED.clear();
     }
 
@@ -71,7 +91,11 @@ public final class HusbandryEntities {
         if (repository == null || uuid == null) {
             return Optional.empty();
         }
-        return repository.getAnimal(uuid);
+        var stored = repository.getAnimal(uuid);
+        if (RETRY.remove(uuid) && org.bukkit.Bukkit.getEntity(uuid) instanceof LivingEntity) {
+            stored.ifPresent(HusbandryEntities::putLoaded);
+        }
+        return stored;
     }
 
     public static boolean isManaged(Entity entity) {
