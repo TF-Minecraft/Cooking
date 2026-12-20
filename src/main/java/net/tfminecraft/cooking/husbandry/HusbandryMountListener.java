@@ -74,6 +74,9 @@ public final class HusbandryMountListener implements Listener {
         if (event.getRightClicked() instanceof LivingEntity animal && HusbandryOwnershipService.hasAnyOwner(animal.getUniqueId())) {
             var item = event.getPlayer().getInventory().getItem(event.getHand());
             if (item != null && (item.getType() == org.bukkit.Material.NAME_TAG
+                    || item.getType() == org.bukkit.Material.SHEARS && !(animal instanceof org.bukkit.entity.Sheep)
+                            && !(animal instanceof org.bukkit.entity.Goat) && !(animal instanceof org.bukkit.entity.MushroomCow)
+                    || item.getType().name().endsWith("_HARNESS")
                     || item.getType() == org.bukkit.Material.SADDLE || item.getType() == org.bukkit.Material.CHEST
                     || item.getType().name().endsWith("_ARMOR") || item.getType().name().endsWith("_CARPET"))
                     && !HusbandryOwnershipService.canManage(event.getPlayer(), animal.getUniqueId())) {

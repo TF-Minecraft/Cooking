@@ -26,7 +26,7 @@ final class HusbandryMessages {
 
     static void send(CommandSender sender, String key, Object... args) {
         int colour = switch (key) {
-            case "confirm", "overflow", "offer", "shared" -> 0xD6CF69;
+            case "changed", "confirm", "overflow", "offer", "shared" -> 0xD6CF69;
             case "done" -> 0x87D65C;
             case "denied", "unavailable", "full", "relink" -> 0xE8706A;
             default -> 0xAAAAAA;

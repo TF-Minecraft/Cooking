@@ -15,7 +15,7 @@ public final class HusbandryOwnershipService {
     public enum Result {
         OK,
         NO_REPOSITORY,
-        AT_CAP, CONFIRM, UNAVAILABLE,
+        AT_CAP, CONFIRM, CHANGED, UNAVAILABLE,
         ALREADY_OWNER,
         NOT_OWNER,
         ALREADY_TARGET_OWNER,
@@ -122,6 +122,8 @@ public final class HusbandryOwnershipService {
             if (!repository.property.fits(directory, repository.property.title(id), ref, personal)) return Result.AT_CAP;
             UUID guild = personal ? null : directory.of(ref).id();
             long now = System.nanoTime();
+            if (personal && pending != null && id.equals(pending.animal()) && now <= pending.expires())
+                return Result.CHANGED;
             if (!personal && (pending == null || !session.equals(pending.session()) || !id.equals(pending.animal())
                     || !guild.equals(pending.guild()) || !name.equals(pending.name()) || now > pending.expires())) {
                 warnings.put(ref.ownerId(), new Pending(session, id, guild, name, now + 15_000_000_000L));

@@ -153,28 +153,50 @@ final class HusbandryProperty {
     void change(UUID animal, String action, CharacterRef actor, Object destination, Change mutation) {
         synchronized (db) {
             Title before = title(animal);
-            db.runTransaction(c -> {
-                try {
-                    String key = animal.toString();
-                    mutation.apply(c);
-                    int primary = scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=? AND role='owner'", key)
-                            + scalar(c, "SELECT count(*) FROM guild_animals WHERE animal_uuid=?", key);
-                    boolean heldLeave = action.equals("leave") && before.held() && (primary > 0
-                            || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) > 0
-                            || scalar(c, """
-                                    SELECT count(*) FROM owners o LEFT JOIN husbandry_owner_plan p
-                                    ON p.animal_uuid=o.animal_uuid AND p.account_uuid=o.player_uuid
-                                    WHERE o.animal_uuid=? AND (p.status IS NULL OR p.status='held')
-                                    """, key) > 0);
-                    if (!heldLeave && primary != 1 && (primary != 0 || !action.equals("release")
-                            || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) != 0))
-                        throw new SQLException("Ambiguous animal title");
-                    update(c, "INSERT INTO animal_audit(animal_uuid,action,actor,previous,destination,at) VALUES (?,?,?,?,?,?)",
-                            key, action, actor.toString(), String.valueOf(before.asset() == null ? before.primary() : before.asset()),
-                            String.valueOf(destination), System.currentTimeMillis());
-                } catch (SQLException ex) { throw new SqliteDatabaseException("Cannot change animal title", ex); }
-            });
-            invalidate();
+            String[] receipt = new String[1];
+            try {
+                db.runTransaction(c -> {
+                    try {
+                        String key = animal.toString();
+                        mutation.apply(c);
+                        int primary = scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=? AND role='owner'", key)
+                                + scalar(c, "SELECT count(*) FROM guild_animals WHERE animal_uuid=?", key);
+                        boolean heldLeave = action.equals("leave") && before.held() && (primary > 0
+                                || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) > 0
+                                || scalar(c, """
+                                        SELECT count(*) FROM owners o LEFT JOIN husbandry_owner_plan p
+                                        ON p.animal_uuid=o.animal_uuid AND p.account_uuid=o.player_uuid
+                                        WHERE o.animal_uuid=? AND (p.status IS NULL OR p.status='held')
+                                        """, key) > 0);
+                        if (!heldLeave && primary != 1 && (primary != 0 || !action.equals("release")
+                                || scalar(c, "SELECT count(*) FROM character_owners WHERE animal_uuid=?", key) != 0))
+                            throw new SQLException("Ambiguous animal title");
+                        update(c, "INSERT INTO animal_audit(animal_uuid,action,actor,previous,destination,at) VALUES (?,?,?,?,?,?)",
+                                key, action, actor.toString(), String.valueOf(before.asset() == null ? before.primary() : before.asset()),
+                                String.valueOf(destination), System.currentTimeMillis());
+                        receipt[0] = rows(c, "SELECT last_insert_rowid()").getFirst()[0];
+                    } catch (SQLException ex) { throw new SqliteDatabaseException("Cannot change animal title", ex); }
+                });
+            } catch (RuntimeException failure) {
+                // A failed auto-commit reset can follow a successful COMMIT. An independent
+                // reader cannot see an uncommitted audit row on the writer connection.
+                if (receipt[0] == null || !committed(receipt[0], animal)) throw failure;
+                java.util.logging.Logger.getLogger("Cooking").log(java.util.logging.Level.WARNING,
+                        "Animal change committed but transaction cleanup failed for " + animal, failure);
+            } finally {
+                invalidate();
+            }
+        }
+    }
+
+    private boolean committed(String receipt, UUID animal) {
+        try (var reader = DriverManager.getConnection(db.getConnection().getMetaData().getURL())) {
+            return scalar(reader, "SELECT COUNT(*) FROM animal_audit WHERE id=? AND animal_uuid=?",
+                    receipt, animal.toString()) == 1;
+        } catch (SQLException | RuntimeException ex) {
+            // No later minute save may publish a guessed pre-transaction state.
+            HusbandryEntities.evict(animal);
+            throw new SqliteDatabaseException("Cannot verify ownership commit", ex);
         }
     }
 

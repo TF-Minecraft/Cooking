@@ -131,6 +131,7 @@ public final class HusbandryTamingListener implements Listener {
         HusbandryOwnershipService.Result result =
                 HusbandryOwnershipService.claimOwner(player, animal, entity, name);
         switch (result) {
+            case CHANGED -> HusbandryMessages.send(player, "changed");
             case CONFIRM -> HusbandryMessages.send(player, "overflow");
             case UNAVAILABLE -> HusbandryMessages.send(player, "unavailable");
             case HELD_OWNER -> player.sendMessage("§cThis animal has an unresolved estate; ask staff.");

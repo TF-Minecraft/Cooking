@@ -50,6 +50,19 @@ class HusbandryGuildTest {
         assertTrue(HusbandryActions.command(player, args, repo));
     }
 
+    void accept(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
+        String line;
+        while ((line = player.nextMessage()) != null) {
+            var match = java.util.regex.Pattern.compile("/animals accept ([a-f0-9]{8})").matcher(line);
+            if (match.find()) {
+                command(player, "accept", "wrong");
+                command(player, "accept", match.group(1));
+                return;
+            }
+        }
+        fail("No transfer code");
+    }
+
     void donate() {
         command(farm.player, "donate", cow.uuid().toString());
         command(farm.player, "confirm");
@@ -125,7 +138,7 @@ class HusbandryGuildTest {
         command(farm.player, "transfer", cow.uuid().toString(), farm.neighbour.getName());
         command(farm.player, "confirm");
         members(guild, a, a);
-        command(farm.neighbour, "accept");
+        accept(farm.neighbour);
         assertEquals(a, property.title(cow.uuid()).primary());
         members(guild, a, a, b);
         donate();
@@ -133,12 +146,12 @@ class HusbandryGuildTest {
         command(farm.player, "assign", cow.uuid().toString(), farm.neighbour.getName());
         command(farm.player, "confirm");
         assertNotNull(property.title(cow.uuid()).asset());
-        command(farm.neighbour, "accept");
+        accept(farm.neighbour);
         assertEquals(b, property.title(cow.uuid()).primary());
         assertEquals(OK, HusbandryOwnershipService.addCoOwner(farm.neighbour, farm.player, cow));
         command(farm.neighbour, "transfer", cow.uuid().toString(), farm.player.getName());
         command(farm.neighbour, "confirm");
-        command(farm.player, "accept");
+        accept(farm.player);
         assertEquals(a, property.title(cow.uuid()).primary());
         command(farm.player, "release", cow.uuid().toString());
         command(farm.player, "confirm");
@@ -163,9 +176,56 @@ class HusbandryGuildTest {
         assertTrue(property.title(cow.uuid()).asset().recovery());
         command(farm.player, "recover", cow.uuid().toString(), farm.neighbour.getName());
         command(farm.player, "confirm");
-        command(farm.neighbour, "accept");
+        accept(farm.neighbour);
         assertEquals(b, property.title(cow.uuid()).primary());
         assertEquals(3, scalar(repo.ownershipDatabase().getConnection(), "SELECT count(*) FROM animal_audit"));
+    }
+
+    @Test void managerCanRevokeAnInactiveCharacterAndLeaderCanUntie() {
+        assertEquals(OK, HusbandryOwnershipService.addCoOwner(farm.player, farm.neighbour, cow));
+        farm.characters.set(farm.neighbour, null);
+        command(farm.player, "unshare", cow.uuid().toString(), "unknown");
+        command(farm.player, "unshare", cow.uuid().toString(), b.characterId().toString());
+        command(farm.player, "confirm");
+        assertFalse(property.title(cow.uuid()).explicit(b));
+        donate();
+        var living = mock(org.bukkit.entity.LivingEntity.class);
+        when(living.getUniqueId()).thenReturn(cow.uuid());
+        assertTrue(HusbandryLeashListener.canBypassTiedProtection(farm.player, living));
+    }
+
+    @Test void anUnverifiableReceiptDoesNotReportSuccess() throws Exception {
+        var db = spy(repo.ownershipDatabase());
+        HusbandryEntities.putLoaded(cow);
+        var store = new HusbandryProperty(db);
+        store.all();
+        var broken = mock(java.sql.Connection.class);
+        when(broken.getMetaData()).thenThrow(new java.sql.SQLException("disconnected"));
+        doAnswer(call -> {
+            call.callRealMethod();
+            doReturn(broken).when(db).getConnection();
+            throw new net.tfminecraft.tlibs.database.SqliteDatabaseException("reset failed");
+        }).when(db).runTransaction(any());
+        var failure = assertThrows(net.tfminecraft.tlibs.database.SqliteDatabaseException.class,
+                () -> HusbandryActions.commit(store, cow.uuid(), "donate", a, a, guild));
+        assertTrue(failure.getMessage().contains("verify ownership"));
+        assertTrue(HusbandryEntities.getLoaded(cow.uuid()).isEmpty());
+    }
+
+    @Test void cleanupFailureAfterCommitKeepsLiveClaimAndRefreshesIndex() {
+        var db = spy(repo.ownershipDatabase());
+        var wild = farm.offline("COW", "Wild");
+        repo.property = new HusbandryProperty(db);
+        assertFalse(repo.hasAnyOwner(wild.uuid()));
+        doAnswer(call -> {
+            call.callRealMethod();
+            throw new net.tfminecraft.tlibs.database.SqliteDatabaseException("reset failed");
+        }).when(db).runTransaction(any());
+        assertEquals(OK, HusbandryOwnershipService.claimOwner(farm.player, wild, null, "Saved"));
+        assertEquals("Saved", wild.name());
+        assertEquals(HusbandryAnimalState.OWNED, wild.state());
+        assertEquals(a, repo.property.title(wild.uuid()).primary());
+        assertEquals(2, repo.countForPlayer(a.ownerId()));
     }
 
     @Test void lastCoownerCannotAbandonALegacyHold() {
@@ -239,6 +299,10 @@ class HusbandryGuildTest {
         var saddle = new org.bukkit.event.player.PlayerInteractEntityEvent(rider, horse);
         listener.protectInteract(saddle);
         assertTrue(saddle.isCancelled());
+        rider.getInventory().setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.SHEARS));
+        var remove = new org.bukkit.event.player.PlayerInteractEntityEvent(rider, horse);
+        listener.protectInteract(remove);
+        assertTrue(remove.isCancelled());
         members(guild, a, a);
         farm.server.getScheduler().performTicks(20);
         assertNull(rider.getVehicle());
