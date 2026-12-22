@@ -129,8 +129,9 @@ public final class HusbandryTickTask {
             return;
         }
         try {
-            // Each minute batch is durable independently of later batches.
-            repository.saveLoaded(dirty, snapshots, now, false);
+            // One disk sync per pass, not per batch: the last batch commits with it, and the
+            // syncRelaxed below covers a last batch that is empty or changes no row.
+            repository.saveLoaded(dirty, snapshots, now, !queue.isEmpty());
         } catch (SqliteDatabaseException together) {
             // A failing snapshot must not cost the animals their save: write the two apart.
             Bukkit.getLogger().warning("[Cooking] Husbandry tick save failed as a whole, saving animals and snapshots apart: "
@@ -142,8 +143,8 @@ public final class HusbandryTickTask {
             }
             HusbandrySnapshots.save(repository, snapshots);
         }
-        // Whatever the save above managed or changed, the relaxed load and unload saves since the
-        // last tick are put on disk now. A save that rewrites unchanged rows would not do that.
+        // Whatever the save above managed or changed, the relaxed saves of this pass and of chunk
+        // loads and unloads are put on disk now. A save that rewrites unchanged rows would not do that.
         if (queue.isEmpty()) syncRelaxed(repository);
     }
 
@@ -164,7 +165,7 @@ public final class HusbandryTickTask {
         } else if (++waitingTicks == WAITING_WARN_TICKS) {
             Bukkit.getLogger().warning("[Cooking] Husbandry saves have waited " + WAITING_WARN_TICKS
                     + " minutes for their disk sync, probably because another program is reading husbandry.db."
-                    + " A power loss would roll back the chunk load and unload saves since then.");
+                    + " A power loss could roll back the animal saves since then.");
         }
     }
 }

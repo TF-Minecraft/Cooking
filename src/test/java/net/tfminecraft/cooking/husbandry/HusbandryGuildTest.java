@@ -346,14 +346,48 @@ class HusbandryGuildTest {
         var last = HusbandryEntities.snapshotLoaded().getLast();
         HusbandryTickTask.start();
         farm.server.getScheduler().performTicks(1200);
-        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(false));
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
+        assertTrue(repo.relaxedPending());
+        verify(repo, never()).syncRelaxed();
         HusbandryEntities.evict(last.uuid());
         repo.deleteAnimal(last.uuid());
         farm.server.getScheduler().performTicks(2);
-        verify(repo, times(2)).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(false));
+        verify(repo, times(2)).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
         verify(repo).saveLoaded(argThat(rows -> rows.size() == 4), anyMap(), anyLong(), eq(false));
         verify(repo).syncRelaxed();
+        assertFalse(repo.relaxedPending());
         assertFalse(repo.exists(last.uuid()));
+    }
+
+    @Test void aPassThatEndsEarlyStillSyncsItsRelaxedBatches() {
+        for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
+        HusbandryTickTask.start();
+        farm.server.getScheduler().performTicks(1200);
+        assertTrue(repo.relaxedPending());
+        // Everything left in the queue is gone, so the last batch has nothing to save.
+        for (var animal : HusbandryEntities.snapshotLoaded()) HusbandryEntities.evict(animal.uuid());
+        farm.server.getScheduler().performTicks(1);
+        verify(repo, never()).saveLoaded(any(), anyMap(), anyLong(), eq(false));
+        assertFalse(repo.relaxedPending());
+
+        for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
+        farm.server.getScheduler().performTicks(1199);
+        assertTrue(repo.relaxedPending());
+        HusbandryTickTask.stop();
+        assertFalse(repo.relaxedPending(), "a reload or shutdown halfway through a pass");
+    }
+
+    @Test void aRelaxedBatchThatFailsIsSavedWithFullSyncs() {
+        for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
+        doThrow(new net.tfminecraft.tlibs.database.SqliteDatabaseException("batch")).doCallRealMethod()
+                .when(repo).saveLoaded(any(), anyMap(), anyLong(), anyBoolean());
+        HusbandryTickTask.start();
+        farm.server.getScheduler().performTicks(1200);
+        verify(repo).upsertAnimals(argThat(rows -> rows.size() == 24));
+        assertEquals(2, repo.synchronousLevel());
+        farm.server.getScheduler().performTicks(1);
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 6), anyMap(), anyLong(), eq(false));
+        assertFalse(repo.relaxedPending());
     }
 
     @Test void mountedAccessRevokesAndEquipmentRemainsProtected() throws Exception {
