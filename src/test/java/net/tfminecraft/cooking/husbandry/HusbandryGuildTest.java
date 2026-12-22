@@ -377,6 +377,21 @@ class HusbandryGuildTest {
         assertFalse(repo.relaxedPending(), "a reload or shutdown halfway through a pass");
     }
 
+    @Test void anExceptionInTheLastBatchStillSyncsTheEarlierOnes() {
+        for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
+        HusbandryTickTask.start();
+        farm.server.getScheduler().performTicks(1200);
+        assertTrue(repo.relaxedPending());
+        doThrow(new IllegalStateException("last batch")).when(repo).saveLoaded(any(), anyMap(), anyLong(), eq(false));
+        try {
+            farm.server.getScheduler().performTicks(1);
+        } catch (RuntimeException fromTheScheduler) {
+            // MockBukkit hands a task's exception on; Paper logs it.
+        }
+        verify(repo).saveLoaded(any(), anyMap(), anyLong(), eq(false));
+        assertFalse(repo.relaxedPending());
+    }
+
     @Test void aRelaxedBatchThatFailsIsSavedWithFullSyncs() {
         for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
         doThrow(new net.tfminecraft.tlibs.database.SqliteDatabaseException("batch")).doCallRealMethod()

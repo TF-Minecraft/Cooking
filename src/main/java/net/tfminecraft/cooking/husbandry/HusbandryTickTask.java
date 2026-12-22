@@ -92,6 +92,16 @@ public final class HusbandryTickTask {
             queue.clear();
             return;
         }
+        try {
+            saveBatch(repository);
+        } finally {
+            // However the last batch ended, the relaxed saves of this pass and of chunk loads and
+            // unloads are put on disk now. A last commit that changes no row would not do that.
+            if (queue.isEmpty()) syncRelaxed(repository);
+        }
+    }
+
+    private static void saveBatch(HusbandryRepository repository) {
         long now = System.currentTimeMillis();
         List<HusbandryAnimal> dirty = new ArrayList<>();
         Map<UUID, byte[]> snapshots = new HashMap<>();
@@ -123,14 +133,9 @@ public final class HusbandryTickTask {
                 }
             }
         }
-        if (dirty.isEmpty()) {
-            // Nothing loaded to save: the load and unload saves since the last tick still get synced.
-            if (queue.isEmpty()) syncRelaxed(repository);
-            return;
-        }
+        if (dirty.isEmpty()) return;
         try {
-            // One disk sync per pass, not per batch: the last batch commits with it, and the
-            // syncRelaxed below covers a last batch that is empty or changes no row.
+            // One disk sync per pass, not per batch: only the last batch commits with its own.
             repository.saveLoaded(dirty, snapshots, now, !queue.isEmpty());
         } catch (SqliteDatabaseException together) {
             // A failing snapshot must not cost the animals their save: write the two apart.
@@ -143,9 +148,6 @@ public final class HusbandryTickTask {
             }
             HusbandrySnapshots.save(repository, snapshots);
         }
-        // Whatever the save above managed or changed, the relaxed saves of this pass and of chunk
-        // loads and unloads are put on disk now. A save that rewrites unchanged rows would not do that.
-        if (queue.isEmpty()) syncRelaxed(repository);
     }
 
     private static void syncRelaxed(HusbandryRepository repository) {
