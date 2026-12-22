@@ -392,12 +392,19 @@ class HusbandryGuildTest {
         assertFalse(repo.relaxedPending());
     }
 
-    @Test void aRelaxedBatchThatFailsIsSavedWithFullSyncs() {
+    @Test void aRelaxedBatchThatFailsIsSavedWithFullSyncs() throws Exception {
         for (int i = 0; i < 30; i++) farm.record(farm.spawn(Cow.class));
-        doThrow(new net.tfminecraft.tlibs.database.SqliteDatabaseException("batch")).doCallRealMethod()
-                .when(repo).saveLoaded(any(), anyMap(), anyLong(), anyBoolean());
+        // The write itself fails, after the save has switched the connection to relaxed commits.
+        var db = repo.ownershipDatabase().getConnection();
+        update(db, "CREATE TRIGGER reject BEFORE INSERT ON animals BEGIN SELECT RAISE(ABORT,'interrupted'); END");
+        doAnswer(fallback -> {
+            assertEquals(2, repo.synchronousLevel(), "the fallback commits with its own sync");
+            update(db, "DROP TRIGGER reject");
+            return fallback.callRealMethod();
+        }).when(repo).upsertAnimals(any());
         HusbandryTickTask.start();
         farm.server.getScheduler().performTicks(1200);
+        verify(repo).saveLoaded(argThat(rows -> rows.size() == 24), anyMap(), anyLong(), eq(true));
         verify(repo).upsertAnimals(argThat(rows -> rows.size() == 24));
         assertEquals(2, repo.synchronousLevel());
         farm.server.getScheduler().performTicks(1);
