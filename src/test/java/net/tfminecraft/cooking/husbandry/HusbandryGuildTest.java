@@ -173,6 +173,14 @@ class HusbandryGuildTest {
         assertFalse(property.fits(null, property.title(cow.uuid()), b, true));
     }
 
+    @Test void theAnimalMenuNamesTheGuildInsteadOfCallingItUntamed() {
+        donate();
+        HusbandryInspectGui.open(farm.player, farm.spawn(Cow.class), cow);
+        List<String> owners = farm.player.getOpenInventory().getTopInventory().getItem(2).getItemMeta().getLore();
+        assertEquals(1, owners.size());
+        assertTrue(owners.get(0).replaceAll("§.", "").startsWith("Guild property of "), owners::toString);
+    }
+
     @Test void confirmationsAndAcceptanceAreBoundToCurrentTitleAndMembership() {
         assertFalse(HusbandryActions.command(farm.player, new String[]{"unknown"}, repo));
         var player = mock(Player.class);
