@@ -16,6 +16,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.view.AnvilView;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 public final class HusbandryTamingListener implements Listener {
 
@@ -96,15 +98,15 @@ public final class HusbandryTamingListener implements Listener {
     private static void handleTame(Player player, LivingEntity entity, ItemStack hand) {
         String name = HusbandryItems.tameName(hand);
         if (name == null) {
-            player.sendMessage("§cName this item on an anvil first.");
+            Texts.send(player, "animals.name-token");
             return;
         }
         if (entity instanceof Tameable tameable && !tameable.isTamed()) {
-            player.sendMessage("§cTame this animal first.");
+            Texts.send(player, "animals.not-tamed");
             return;
         }
         if (HusbandryConfig.species(entity.getType()) == null) {
-            player.sendMessage("§cThis animal cannot be tamed.");
+            Texts.send(player, "animals.not-tameable");
             return;
         }
         HusbandryRepository repository = HusbandryEntities.repository();
@@ -115,12 +117,12 @@ public final class HusbandryTamingListener implements Listener {
         HusbandryAnimal animal;
         if (stored.isEmpty()) {
             if (HusbandryGuilds.get(true) == null) {
-                HusbandryMessages.send(player, "unavailable");
+                Texts.send(player, "animals.unavailable");
                 return;
             }
             if (!HusbandryOwnershipService.canAccept(player)) {
                 HusbandryTickTask.denied++;
-                HusbandryMessages.send(player, "full");
+                Texts.send(player, "animals.full");
                 return;
             }
             animal = HusbandrySpawner.createWildRecord(entity);
@@ -131,21 +133,21 @@ public final class HusbandryTamingListener implements Listener {
         HusbandryOwnershipService.Result result =
                 HusbandryOwnershipService.claimOwner(player, animal, entity, name);
         switch (result) {
-            case CHANGED -> HusbandryMessages.send(player, "changed");
-            case CONFIRM -> HusbandryMessages.send(player, "overflow");
-            case UNAVAILABLE -> HusbandryMessages.send(player, "unavailable");
-            case HELD_OWNER -> player.sendMessage("§cThis animal has an unresolved estate; ask staff.");
-            case CHARACTER_REQUIRED -> player.sendMessage("§cChoose a character before owning animals.");
-            case AT_CAP -> { HusbandryTickTask.denied++; HusbandryMessages.send(player, "full"); }
-            case NOT_OWNER -> player.sendMessage("§cThis animal already has an owner.");
+            case CHANGED -> Texts.send(player, "animals.changed");
+            case CONFIRM -> Texts.send(player, "animals.overflow");
+            case UNAVAILABLE -> Texts.send(player, "animals.unavailable");
+            case HELD_OWNER -> Texts.send(player, "animals.held-estate");
+            case CHARACTER_REQUIRED -> Texts.send(player, "animals.choose-character");
+            case AT_CAP -> { HusbandryTickTask.denied++; Texts.send(player, "animals.full"); }
+            case NOT_OWNER -> Texts.send(player, "animals.has-owner");
             case OK -> {
                 HusbandryEntities.applyPersistFlags(entity);
                 HusbandryItems.useFromMainHand(player);
                 if (alreadyMine) {
-                    player.sendMessage("§aRenamed to " + name + ".");
+                    Texts.send(player, "animals.renamed", Arg.text("animal", name));
                 } else {
                     HusbandryFx.playTame(entity);
-                    player.sendMessage("§aTamed " + name + ".");
+                    Texts.send(player, "animals.tamed", Arg.text("animal", name));
                 }
             }
         }
@@ -160,12 +162,12 @@ public final class HusbandryTamingListener implements Listener {
         }
         Optional<HusbandryAnimal> stored = HusbandryEntities.lookup(entity.getUniqueId());
         if (stored.isEmpty()) {
-            player.sendMessage("§cThis animal cannot be shared.");
+            Texts.send(player, "animals.not-shareable");
             return;
         }
         HusbandryAnimal animal = stored.get();
         if (!HusbandryOwnershipService.canManage(player, animal.uuid())) {
-            player.sendMessage("§cThis is not your animal.");
+            Texts.send(player, "animals.not-yours");
             return;
         }
         String label = animal.name() != null && !animal.name().isBlank()
@@ -179,20 +181,20 @@ public final class HusbandryTamingListener implements Listener {
                 hand,
                 animal.uuid().toString(),
                 ChatColor.GRAY + "Linked to " + label);
-        player.sendMessage("§aLinked to " + label + ".");
+        Texts.send(player, "animals.linked", Arg.text("animal", label));
     }
 
     private static void handleCoOwnOnPlayer(Player actor, Player target, ItemStack hand) {
         String linked = HusbandryItems.linkedAnimal(hand);
         if (linked == null || linked.isBlank()) {
-            actor.sendMessage("§cLink this token to your animal first.");
+            Texts.send(actor, "animals.token-not-linked");
             return;
         }
         UUID animalUuid;
         try {
             animalUuid = UUID.fromString(linked);
         } catch (IllegalArgumentException ignored) {
-            actor.sendMessage("§cThis token does not name any animal.");
+            Texts.send(actor, "animals.token-invalid");
             return;
         }
         HusbandryRepository repository = HusbandryEntities.repository();
@@ -201,7 +203,7 @@ public final class HusbandryTamingListener implements Listener {
         }
         Optional<HusbandryAnimal> stored = HusbandryEntities.lookup(animalUuid);
         if (stored.isEmpty()) {
-            actor.sendMessage("§cThat animal can no longer be found.");
+            Texts.send(actor, "animals.not-found");
             return;
         }
         HusbandryAnimal animal = stored.get();
@@ -209,7 +211,7 @@ public final class HusbandryTamingListener implements Listener {
         if (actor.equals(target)) {
             String value = hand.getItemMeta().getPersistentDataContainer().get(HusbandryKeys.ISSUER,
                     org.bukkit.persistence.PersistentDataType.STRING);
-            if (value == null) { HusbandryMessages.send(actor, "relink"); return; }
+            if (value == null) { Texts.send(actor, "animals.relink"); return; }
             String[] ids = value.split("/");
             if (ids.length != 3 || !ids[2].equals(repository.property.authority(animalUuid))) return;
             try {
@@ -218,18 +220,18 @@ public final class HusbandryTamingListener implements Listener {
         }
         HusbandryOwnershipService.Result result = HusbandryOwnershipService.share(actor, target, animal, issuer);
         switch (result) {
-            case CHARACTER_REQUIRED -> actor.sendMessage("§cBoth players must choose a character first.");
-            case HELD_OWNER -> actor.sendMessage("§cThis animal has an unresolved owner; ask staff.");
-            case NOT_OWNER -> actor.sendMessage("§cThis is not your animal.");
-            case ALREADY_TARGET_OWNER -> actor.sendMessage("§eAlready an owner of this animal.");
+            case CHARACTER_REQUIRED -> Texts.send(actor, "animals.both-choose-character");
+            case HELD_OWNER -> Texts.send(actor, "animals.held-owner");
+            case NOT_OWNER -> Texts.send(actor, "animals.not-yours");
+            case ALREADY_TARGET_OWNER -> Texts.send(actor, "animals.already-owner");
             case OK -> {
                 HusbandryItems.consumeOne(hand);
                 String label = animal.name() != null && !animal.name().isBlank() ? animal.name() : "animal";
                 if (actor.equals(target)) {
-                    actor.sendMessage("§aYou are now a co-owner of " + label + ".");
+                    Texts.send(actor, "animals.co-owner", Arg.text("animal", label));
                 } else {
-                    actor.sendMessage("§aAdded " + target.getName() + " as a co-owner.");
-                    target.sendMessage("§aYou are now a co-owner of " + label + ".");
+                    Texts.send(actor, "animals.co-owner-added", Arg.text("player", target.getName()));
+                    Texts.send(target, "animals.co-owner", Arg.text("animal", label));
                 }
             }
         }

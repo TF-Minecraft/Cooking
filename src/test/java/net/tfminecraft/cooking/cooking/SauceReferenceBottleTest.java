@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.cooking;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -78,7 +79,7 @@ class SauceReferenceBottleTest {
     @Test
     void vinegarBoiledWithItsIngredientsFillsAnEmptyBottleAndEmptiesThePan() {
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7The saucepan is empty.");
+        Said.times(1, env.player, "The saucepan is empty");
 
         hold(food("vinegar", "Wine"));
         assertEquals(Map.of("liquid", -1), sauce.getSecondaries());
@@ -90,7 +91,7 @@ class SauceReferenceBottleTest {
         assertTrue(sauce.getSlots().isEmpty());
 
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7Nothing in this saucepan goes in a bottle. Use a ladle for sauce.");
+        Said.times(1, env.player, "Nothing in this saucepan goes in a bottle. Use a ladle for sauce.");
 
         // Tomato paste goes in only because a vinegar recipe needs it; a second one doesn't.
         hold(food("paste", "Tomato"));
@@ -102,7 +103,7 @@ class SauceReferenceBottleTest {
         boil(2);
         assertEquals(2, env.variables.get("sauce.boiled"));
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7It needs to boil a while longer (1s).");
+        Said.times(1, env.player, "It needs to boil a while longer (1s)");
 
         boil(8);
         hold(new ItemStack(Material.GLASS_BOTTLE, 2));
@@ -131,7 +132,7 @@ class SauceReferenceBottleTest {
         // Like sugar, only one sweetener goes in.
         hold(env.stack(honey, Material.HONEY_BOTTLE, 1));
         assertEquals(1, sauce.getSlots().size());
-        verify(env.player).sendMessage("§cThe pan already has a sweetener.");
+        Said.times(1, env.player, "There's already a sweetener in the pan");
     }
 
     @Test
@@ -145,7 +146,7 @@ class SauceReferenceBottleTest {
         sauce = new SauceReference(env.furniture, Method.SAUCEPAN);
         sauce.rebuildFromFurniture();
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7It needs to boil a while longer (1s).");
+        Said.times(1, env.player, "It needs to boil a while longer (1s)");
         boil(1);
         hold(new ItemStack(Material.GLASS_BOTTLE));
         assertEquals(Material.PAPER, hand().getType());
@@ -164,7 +165,7 @@ class SauceReferenceBottleTest {
         hold(food("paste", "Tomato"));
         assertTrue(sauce.getSlots().isEmpty());
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7Nothing in this saucepan goes in a bottle. Use a ladle for sauce.");
+        Said.times(1, env.player, "Nothing in this saucepan goes in a bottle. Use a ladle for sauce.");
         sauce.clear();
 
         hold(food("sap", "Tree"));
@@ -175,7 +176,7 @@ class SauceReferenceBottleTest {
         hold(new ItemStack(Material.GLASS_BOTTLE));
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player, times(3)).sendMessage("§cThis can't be bottled right now.");
+        Said.times(3, env.player, "This can't be bottled right now.");
         assertFalse(sauce.isEmpty());
 
         // A bottled liquid needs the pan's liquid slot, and a food bottle isn't an empty one.
@@ -186,6 +187,6 @@ class SauceReferenceBottleTest {
         assertTrue(sauce.isEmpty());
         assertEquals(1, hand().getAmount());
         hold(env.stack(env.food("glass", "glass", "Glass"), Material.GLASS_BOTTLE, 1));
-        verify(env.player, never()).sendMessage("§7The saucepan is empty.");
+        Said.times(0, env.player, "The saucepan is empty");
     }
 }

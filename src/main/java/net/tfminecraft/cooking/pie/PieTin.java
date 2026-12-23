@@ -88,13 +88,9 @@ public final class PieTin {
         return crust(f) != null && fillings(f).size() >= PieConfig.minFillings();
     }
 
-    /**
-     * Why this tin can't go in an oven, or null when it can: an empty tin can, and so can a pie with its fillings;
-     * dough alone can't.
-     */
-    public static String ovenRefusal(Furniture f) {
-        if (crust(f) == null || ready(f)) return null;
-        return "§cFill the pie before baking it.";
+    /** Whether this tin can go in an oven: an empty tin can, and so can a pie with its fillings; dough alone can't. */
+    public static boolean fitsOven(Furniture f) {
+        return crust(f) == null || ready(f);
     }
 
     /**

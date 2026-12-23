@@ -9,6 +9,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.cache.FurnitureCache;
@@ -90,8 +92,7 @@ public final class MillingStoneHandler implements Listener {
             org.bukkit.Bukkit.getLogger().warning("[Cooking] Cannot return contents from milling stone '"
                     + furniture.getId() + "' (recipe=" + (recipe == null ? "missing" : recipe.getId())
                     + "). Break cancelled to preserve its contents.");
-            if (event.getPlayer() != null) event.getPlayer().sendMessage(
-                    "§cThe mill's contents could not be returned. Please ask staff to check its recipe.");
+            if (event.getPlayer() != null) Texts.send(event.getPlayer(), "mill.contents-kept");
             return;
         }
 
@@ -113,14 +114,14 @@ public final class MillingStoneHandler implements Listener {
         }
         if (recipe == null) {
             event.setCancelled(true);
-            player.sendMessage("§cThat doesn't go in the mill.");
+            Texts.send(player, "mill.wrong-item");
             return;
         }
 
         if (hand.getAmount() < recipe.getInputCount()) {
             event.setCancelled(true);
-            player.sendMessage("§cYou need " + recipe.getInputCount() + " " + recipe.getInputName()
-                    + " to fill the mill.");
+            Texts.send(player, "mill.needs-wheat", Arg.text("amount", recipe.getInputCount()),
+                    Arg.text("item", recipe.getInputName()));
             return;
         }
 
@@ -155,7 +156,7 @@ public final class MillingStoneHandler implements Listener {
         ItemStack flour = buildFlour(recipe, MillingStoneState.getOutputQuality(furniture),
                 MillingStoneState.getLineage(furniture));
         if (flour == null || flour.getType().isAir()) {
-            player.sendMessage("§cFailed to create " + recipe.getOutputFood().replace('_', ' ') + ".");
+            Texts.send(player, "mill.not-created", Arg.text("item", recipe.getOutputFood().replace('_', ' ')));
             return;
         }
 

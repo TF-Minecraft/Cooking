@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.List;
 import java.util.Map;
 import net.tfminecraft.cooking.brewery.BrewLiquid;
@@ -110,7 +111,7 @@ class SauceReferenceBrewTest {
         SauceReference coffee = pour("coffee");
         assertTrue(coffee.isEmpty());
         assertEquals(Material.POTION, env.player.getInventory().getItemInMainHand().getType());
-        verify(env.player).sendMessage("§cOnly alcoholic brews can go in the saucepan.");
+        Said.times(1, env.player, "Only alcoholic brews can go in the saucepan");
 
         SauceReference wine = pour("wine");
         env.player.getInventory().setItemInMainHand(brew("vodka"));

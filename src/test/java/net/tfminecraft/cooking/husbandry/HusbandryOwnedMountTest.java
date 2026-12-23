@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
+import net.tfminecraft.tlibs.feedback.Message;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,7 +27,6 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 class HusbandryOwnedMountTest {
@@ -72,7 +73,7 @@ class HusbandryOwnedMountTest {
 
     @Test
     void hintExplainsHowToClaimAndTheLimit() {
-        List<String> lines = HusbandryClaimHint.lines("Horse", true, true, false, 3, 15, false);
+        List<String> lines = plain(HusbandryClaimHint.lines("Horse", true, true, false, 3, 15));
         assertEquals(3, lines.size());
         assertTrue(lines.get(0).contains("This horse is not claimed"));
         assertTrue(lines.get(1).contains("Tame it, then right-click it with an Ownership Token"));
@@ -81,7 +82,7 @@ class HusbandryOwnedMountTest {
 
     @Test
     void hintAtCapSaysItCannotBeClaimed() {
-        List<String> lines = HusbandryClaimHint.lines("Donkey", true, false, false, 15, 15, false);
+        List<String> lines = plain(HusbandryClaimHint.lines("Donkey", true, false, false, 15, 15));
         assertTrue(lines.get(1).contains("15/15 animals, so you cannot claim it"));
         assertTrue(lines.get(2).contains("shift-right-click it with an empty hand, then click Remove ownership"));
         assertTrue(lines.get(2).contains("/animals"));
@@ -89,7 +90,7 @@ class HusbandryOwnedMountTest {
 
     @Test
     void unclaimableAnimalsAreNotSentToTheToken() {
-        List<String> lines = HusbandryClaimHint.lines("Wolf", false, false, false, 0, 15, false);
+        List<String> lines = plain(HusbandryClaimHint.lines("Wolf", false, false, false, 0, 15));
         assertEquals(2, lines.size());
         assertTrue(lines.get(0).contains("wander off before anyone next comes by"));
         assertTrue(lines.get(1).contains("cannot be claimed"));
@@ -163,10 +164,10 @@ class HusbandryOwnedMountTest {
 
             new HusbandryMountListener().onTame(event);
 
-            ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-            verify(player, times(3)).sendMessage(sent.capture());
-            assertTrue(sent.getAllValues().get(1).startsWith("§7Right-click it with an Ownership Token"));
-            assertTrue(sent.getAllValues().get(2).contains("2/15"));
+            List<String> sent = Said.all(player);
+            assertEquals(3, sent.size());
+            assertTrue(sent.get(1).startsWith("Right-click it with an Ownership Token"));
+            assertTrue(sent.get(2).contains("2/15"));
         }
     }
 
@@ -197,11 +198,11 @@ class HusbandryOwnedMountTest {
 
             HusbandryClaimHint.send(player, horse, true);
 
-            ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-            verify(player, times(3)).sendMessage(sent.capture());
-            assertTrue(sent.getAllValues().get(0).contains("Anyone can ride it or claim it"));
-            assertTrue(sent.getAllValues().get(1).startsWith("§7Tame it, then right-click it"));
-            assertTrue(sent.getAllValues().get(2).contains("4/15"));
+            List<String> sent = Said.all(player);
+            assertEquals(3, sent.size());
+            assertTrue(sent.get(0).contains("Anyone can ride it or claim it"));
+            assertTrue(sent.get(1).startsWith("Tame it, then right-click it"));
+            assertTrue(sent.get(2).contains("4/15"));
         }
     }
 
@@ -219,21 +220,18 @@ class HusbandryOwnedMountTest {
 
             HusbandryClaimHint.send(player, horse, false);
 
-            verify(player, never()).sendMessage(anyString());
+            assertEquals(List.of(), Said.all(player));
         }
     }
 
     @Test
     void tamedHintSkipsTheTamingStep() {
-        List<String> lines = HusbandryClaimHint.lines("Horse", true, false, false, 0, 15, false);
-        assertTrue(lines.get(1).startsWith("§7Right-click it with an Ownership Token"));
+        List<String> lines = plain(HusbandryClaimHint.lines("Horse", true, false, false, 0, 15));
+        assertTrue(lines.get(1).startsWith("Right-click it with an Ownership Token"));
     }
 
-    @Test
-    void staffHintHasNoLimit() {
-        List<String> lines = HusbandryClaimHint.lines("Horse", true, false, false, 40, 15, true);
-        assertEquals(2, lines.size());
-        assertTrue(lines.get(1).contains("no animal limit"));
+    private static List<String> plain(List<Message> lines) {
+        return lines.stream().map(Message::plain).toList();
     }
 
     private static Horse keptLookingHorse() {

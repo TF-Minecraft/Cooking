@@ -1,5 +1,7 @@
 package net.tfminecraft.cooking.popcorn;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -52,7 +54,7 @@ public final class PopcornMachineHandler implements Listener {
         Stage stage = PopcornMachineState.stage(furniture);
         if (stage == Stage.RUNNING) {
             if (PopcornAnimation.isRunning(furniture)) {
-                player.sendMessage("§7It's still popping.");
+                Texts.send(player, "popcorn.working");
                 return;
             }
             // A restart cut the show short: the popcorn is done.
@@ -87,13 +89,13 @@ public final class PopcornMachineHandler implements Listener {
         String name = machine.getInputName();
         if (food != null && machine.takes(food)) {
             if (isRotten(food)) {
-                player.sendMessage("§cThat " + name + " has gone off.");
+                Texts.send(player, "popcorn.gone-off", Arg.text("item", name));
                 return;
             }
             // One per click, so a player holding more puts in just as many as they want.
             int have = PopcornMachineState.count(PopcornMachineState.foods(PopcornMachineState.input(furniture)));
             if (have >= machine.getMaxInput()) {
-                player.sendMessage("§cIt's full: it takes " + machine.getMaxInput() + " " + name + ".");
+                Texts.send(player, "popcorn.full", Arg.text("amount", machine.getMaxInput()), Arg.text("item", name));
                 return;
             }
             PopcornMachineState.addInput(furniture, food);
@@ -101,17 +103,18 @@ public final class PopcornMachineHandler implements Listener {
         } else {
             Topping topping = machine.toppingFor(food);
             if (topping == null) {
-                player.sendMessage("§cOnly " + name + " and " + toppingNames(machine) + " go in.");
+                Texts.send(player, "popcorn.wrong-item", Arg.text("item", name),
+                        Arg.text("toppings", toppingNames(machine)));
                 return;
             }
             List<FoodItem> toppings = PopcornMachineState.foods(PopcornMachineState.toppings(furniture));
             if (toppings.size() >= machine.getMaxToppings()) {
-                player.sendMessage("§cIt already has " + machine.getMaxToppings() + " toppings.");
+                Texts.send(player, "popcorn.toppings-full", Arg.text("amount", machine.getMaxToppings()));
                 return;
             }
             for (FoodItem other : toppings) {
                 if (machine.toppingFor(other) == topping) {
-                    player.sendMessage("§cIt already has " + lower(topping.name()) + ".");
+                    Texts.send(player, "popcorn.has-topping", Arg.text("topping", lower(topping.name())));
                     return;
                 }
             }
@@ -132,7 +135,7 @@ public final class PopcornMachineHandler implements Listener {
         if (input.isEmpty()) return;
         List<ItemStack> popcorn = popcorn(machine, furniture);
         if (popcorn.isEmpty()) {
-            player.sendMessage("§cThis machine can't make anything: check its output in popcorn-machines.yml.");
+            Texts.send(player, "popcorn.not-configured");
             return;
         }
         PopcornMachineState.setStage(furniture, Stage.RUNNING);

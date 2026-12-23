@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.cooking;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -74,7 +75,7 @@ class SauceReferenceContainerTest {
     @Test
     void aFlavouredDrinkGoesOnlyIntoItsCup() {
         hold(new ItemStack(Material.BOWL));
-        verify(env.player).sendMessage("§7The saucepan is empty.");
+        Said.times(1, env.player, "The saucepan is empty");
 
         hold(food("vinegar", "Wine"));
         hold(food("paste", "Cocoa"));
@@ -86,7 +87,7 @@ class SauceReferenceContainerTest {
         env.heated = true;
         sauce.tick();
         hold(new ItemStack(Material.GLASS_BOTTLE));
-        verify(env.player).sendMessage("§7Take this out with an empty cup.");
+        Said.times(1, env.player, "Take this out with an empty cup");
         assertFalse(sauce.isEmpty());
 
         // A food that happens to be a bowl isn't the cup.

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -265,7 +266,7 @@ public class BakingTrayCoverageTest {
         handler.onInteract(bakery.interact(null));
         assertEquals(4, tray.active.size());
         env.hold(env.stack(bakery.food("dough", null), Material.WHEAT, 1)); handler.onInteract(bakery.interact(null));
-        assertTrue(env.messages.contains("§cThe tray molds are full."));
+        assertTrue(Said.all(env.player).contains("The tray molds are full"));
     }
 
     @ParameterizedTest
@@ -286,7 +287,7 @@ public class BakingTrayCoverageTest {
         when(tray.furniture.isAttached()).thenReturn(true);
         ItemStack dough = env.hold(env.stack(bakery.food("dough", null), Material.WHEAT, 1));
         var fill = bakery.interact(null); handler.onInteract(fill); assertTrue(fill.isCancelled()); assertEquals(1, dough.getAmount());
-        assertTrue(env.messages.contains("§cRemove the tray from the oven before adding dough."));
+        assertTrue(Said.all(env.player).contains("Take the tray out of the oven before adding dough"));
         env.hold(bakery.loaf(0, 2));
         var place = bakery.interact(null); handler.onInteract(place); assertTrue(place.isCancelled());
         assertEquals(1, env.player.getInventory().getItemInMainHand().getAmount()); assertEquals(1, tray.active.size());
@@ -302,7 +303,7 @@ public class BakingTrayCoverageTest {
         ItemStack hand = env.hold(bakery.loaf(0, 5));
         for (int n = 0; n < 4; n++) handler.onInteract(bakery.interact(null));
         assertEquals(1, hand.getAmount()); assertEquals(4, tray.active.size());
-        handler.onInteract(bakery.interact(null)); assertEquals(1, hand.getAmount()); assertTrue(env.messages.contains("§cThe tray is full."));
+        handler.onInteract(bakery.interact(null)); assertEquals(1, hand.getAmount()); assertTrue(Said.all(env.player).contains("The tray is full"));
         Station other = bakery.station("chair"); var ignored = other.interact(); handler.onInteract(ignored); assertFalse(ignored.isCancelled());
         env.hold(env.stack(bakery.food("other", null), Material.PAPER, 1));
         var unrelated = bakery.interact(null); handler.onInteract(unrelated); assertFalse(unrelated.isCancelled());

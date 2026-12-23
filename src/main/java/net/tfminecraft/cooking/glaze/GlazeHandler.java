@@ -1,5 +1,7 @@
 package net.tfminecraft.cooking.glaze;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -45,25 +47,25 @@ public final class GlazeHandler implements Listener {
         ItemStack stack = slot == null ? null : slot.getCurrentItem();
         FoodItem roast = stack == null ? null : FoodItem.fromItem(stack);
         if (roast == null) {
-            p.sendMessage("§cThere's no roast here to glaze.");
+            Texts.send(p, "glaze.no-roast");
             return;
         }
         if (!GlazeConfig.isRoast(roast)) {
-            p.sendMessage("§cOnly roasts can be glazed.");
+            Texts.send(p, "glaze.only-roasts");
             return;
         }
         CarvableRoastUtils.readCarveState(roast, stack);
         if (GlazeConfig.glazeOn(roast) != null) {
-            p.sendMessage("§cThat roast is already glazed.");
+            Texts.send(p, "glaze.already-glazed");
             return;
         }
         if ("rotten".equals(CarvableRoastUtils.resolveCookTag(roast))) {
-            p.sendMessage("§cThat roast has gone off.");
+            Texts.send(p, "glaze.gone-off");
             return;
         }
         TagTrack track = TrackLoader.getByString(glaze.track());
         if (track == null) {
-            p.sendMessage("§cThat glaze's track '" + glaze.track() + "' isn't in tags.yml.");
+            Texts.send(p, "glaze.not-configured", Arg.text("track", glaze.track()));
             return;
         }
         track = new TagTrack(track);

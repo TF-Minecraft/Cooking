@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.cache.NamingConfig;
 import net.tfminecraft.cooking.enums.Tag;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -56,15 +57,15 @@ public final class StationAddonRules {
         }
         String refusal = null;
         if (incoming.hasTag(Tag.BURNT)) {
-            refusal = "§cThat roux is burnt. It would spoil the sauce.";
+            refusal = "saucepan.roux-burnt";
         } else if (hasThickener(slots)) {
-            refusal = "§cThere's already a roux in there.";
+            refusal = "saucepan.has-roux";
         }
         if (refusal == null) {
             return true;
         }
         if (player != null) {
-            player.sendMessage(refusal);
+            Texts.send(player, refusal);
         }
         return false;
     }
@@ -98,7 +99,7 @@ public final class StationAddonRules {
         }
         if (hasSweetener(slots)) {
             if (player != null) {
-                player.sendMessage("§cThe pan already has a sweetener.");
+                Texts.send(player, "pan.has-sugar");
             }
             return false;
         }
@@ -147,13 +148,13 @@ public final class StationAddonRules {
         }
         if (hasDuplicateOrigin(slots, incoming)) {
             if (player != null) {
-                player.sendMessage("§cThat ingredient is already in there.");
+                Texts.send(player, "pan.has-ingredient");
             }
             return false;
         }
         if (countAddons(slots) >= NamingConfig.getAddonMax()) {
             if (player != null) {
-                player.sendMessage("§cYou can't add more garnish or spice.");
+                Texts.send(player, "pan.garnish-full");
             }
             return false;
         }

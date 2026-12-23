@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.manager;
 
+import net.tfminecraft.cooking.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -191,7 +192,7 @@ public class PlateManager implements Listener{
         PlacedSlot current = f.getActiveSlot("food_item").orElse(null);
         if (current != null && current.getCurrentItem() != null && !current.getCurrentItem().getType().isAir()) return;
         if (SaladHandler.isMaking(f)) {
-            p.sendMessage("§7There's a salad in this bowl; toss it or take it out first.");
+            Texts.send(p, "plate.has-salad");
             return;
         }
         ItemStack emptyLadle = TLibs.getItemAPI().getCreator().getItemFromPath(ItemCache.ladle);
@@ -224,7 +225,7 @@ public class PlateManager implements Listener{
     public void addLadled(Player p, Furniture f, ItemStack ladled) {
         String free = freeFoodSlot(f);
         if (free == null) {
-            p.sendMessage("§7There's no room left on this plate.");
+            Texts.send(p, "plate.full");
             return;
         }
         ItemStack emptyLadle = TLibs.getItemAPI().getCreator().getItemFromPath(ItemCache.ladle);

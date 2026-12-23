@@ -1,22 +1,968 @@
+# Every text Cooking shows to players and staff, except the names and lore of items. Keys and placeholders in {braces}
+# must stay. A text set to "" is not shown, except the few marked "always shown".
+
+# Kitchen stations. Texts of the types denied and progress show above the hotbar, the others in chat.
+baking:
+  tray-in-oven:
+    type: denied
+    text: "<text>Take the tray <denied>out of the oven</denied> before adding dough"
+  molds-full:
+    type: denied
+    text: "<text>The tray molds are <denied>full"
+  tray-full:
+    type: denied
+    text: "<text>The tray is <denied>full"
+  dough-unreadable:
+    type: error
+    sound: none
+    text: "The dough in your hand could not be used."
+  not-created:
+    type: error
+    sound: none
+    text: "The bread could not be made from this recipe."
+
+churn:
+  has-milk:
+    type: denied
+    text: "<text>The churn <denied>already has milk"
+  working:
+    type: progress
+    text: "<busy>Churning</busy><bar><val>{count}/{required}"
+  ready:
+    type: progress
+    text: "<ready>Butter ready</ready><bar><text>Use a butter plate to collect it"
+  plate-not-empty:
+    type: denied
+    text: "<text><denied>Empty the butter plate</denied> first"
+  not-finished:
+    type: denied
+    text: "<text>Churn the milk <denied>{required} times</denied> first <val>({count}/{required})"
+  not-created:
+    type: error
+    sound: none
+    text: "The butter could not be made."
+  has-salt:
+    type: denied
+    text: "<text>You <denied>already added salt"
+  has-spice:
+    type: denied
+    text: "<text>You <denied>already added spice"
+  salt-added:
+    type: success
+    text: "Added salt."
+  spice-added:
+    type: success
+    text: "Added <val>{spice}</val>."
+
+pan:
+  no-heat:
+    type: denied
+    text: "<text>The pan <denied>needs heat</denied> from an oven below"
+  wrong-butter:
+    type: denied
+    text: "<text>That butter <denied>can't be used</denied> for frying"
+  has-sugar:
+    type: denied
+    text: "<text>There's <denied>already a sweetener</denied> in the pan"
+  has-ingredient:
+    type: denied
+    text: "<text>That ingredient is <denied>already in there"
+  garnish-full:
+    type: denied
+    text: "<text>You <denied>can't add more</denied> garnish or spice"
+
+pot:
+  not-boiling:
+    type: denied
+    text: "<text>The water <denied>isn't boiling</denied> yet"
+  not-mashed:
+    type: denied
+    text: "<text><denied>Mash the pot</denied> into soup first"
+  has-ingredient:
+    type: denied
+    text: "<text>That is <denied>already in the pot"
+  full:
+    type: denied
+    text: "<text>The pot is <denied>full"
+  needs-bucket:
+    type: denied
+    text: "<text>Use <denied>a water bucket</denied> to fill the pot"
+  not-served:
+    type: error
+    sound: none
+    text: "This soup cannot be served right now."
+  has-mash:
+    type: error
+    sound: none
+    text: "There's a mash in this pot. Take it back out with an empty hand or ladle it out before adding water."
+  not-in-mash:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> in this mash"
+  mash-only:
+    type: error
+    sound: none
+    text: "That goes in a mash, which is made in an empty pot without water."
+  ladle-mash:
+    type: denied
+    text: "<text><denied>Ladle the mash out</denied> first"
+  mashed:
+    type: progress
+    text: "<ready>Mashed</ready><bar><text>Serve it with a ladle"
+  nothing-to-mash:
+    type: denied
+    text: "<text>There's <denied>nothing here</denied> to mash"
+  mash-needs:
+    type: denied
+    text: "<text>It needs exactly <denied>{ingredients}</denied> to mash"
+  mash-not-served:
+    type: error
+    sound: none
+    text: "This mash cannot be served right now."
+
+saucepan:
+  needs-cup:
+    type: denied
+    text: "<text>Use <denied>a cup of water</denied> to fill the saucepan"
+  wrong-brew:
+    type: denied
+    text: "<text>Only <denied>alcoholic brews</denied> can go in the saucepan"
+  not-served:
+    type: error
+    sound: none
+    text: "This sauce cannot be served right now."
+  needs-roux:
+    type: info
+    text: "Cook the flour in a buttered frying pan first: a roux thickens the sauce."
+  roux-burnt:
+    type: denied
+    text: "<text>That roux is <denied>burnt</denied> and would spoil the sauce"
+  has-roux:
+    type: denied
+    text: "<text>There's <denied>already a roux</denied> in there"
+  empty:
+    type: denied
+    text: "<text>The saucepan is <denied>empty"
+  not-for-bottles:
+    type: info
+    text: "Nothing in this saucepan goes in a bottle. Use a ladle for sauce."
+  wrong-container:
+    type: denied
+    text: "<text>Take this out with <denied>{container}"
+  still-boiling:
+    type: denied
+    text: "<text>It needs to <denied>boil a while longer</denied> <val>({seconds}s)"
+  not-bottled:
+    type: error
+    sound: none
+    text: "This can't be bottled right now."
+
+station:
+  poured-in:
+    type: error
+    sound: none
+    text: "What's poured in can't go back into its container. Add more and press the handle."
+  piece-above:
+    type: denied
+    text: "<text>Remove <denied>the piece above</denied> before picking this up"
+
+fire-pit:
+  not-lit:
+    type: denied
+    text: "<text><denied>Light the campfire</denied> under the fire pit first"
+  wrong-food:
+    type: denied
+    text: "<text>Only <denied>whole roasts</denied> can be cooked on a fire pit"
+
+container:
+  hold-to-use:
+    type: denied
+    text: "<text>Hold <denied>a bucket or empty cup</denied> to use the container"
+  wrong-item:
+    type: denied
+    text: "<text>Hold <denied>a water bucket, milk bucket or empty cup"
+  has-milk:
+    type: denied
+    text: "<text>This container <denied>already has milk"
+  has-water:
+    type: denied
+    text: "<text>This container <denied>already has water"
+  full:
+    type: denied
+    text: "<text>The container is <denied>full"
+  empty:
+    type: denied
+    text: "<text>The container is <denied>empty"
+  no-room:
+    type: denied
+    text: "<text>You have <denied>no room</denied> to carry another cup"
+  bucket-not-emptied:
+    type: error
+    sound: none
+    text: "Could not empty this bucket into the container."
+  cup-not-filled:
+    type: error
+    sound: none
+    text: "Could not fill a cup."
+  has-wine:
+    type: denied
+    text: "<text>This container <denied>already has wine"
+  has-other:
+    type: denied
+    text: "<text>This container <denied>already has something else"
+  needs-bottle:
+    type: denied
+    text: "<text>Use <denied>an empty glass bottle</denied> for the vinegar"
+  wrong-brew:
+    type: denied
+    text: "<text>Only <denied>wine or cider</denied> sours into vinegar"
+  needs-wine:
+    type: denied
+    text: "<text>Pour in <denied>wine or cider</denied> and let it sour to get vinegar"
+  souring:
+    type: progress
+    text: "<busy>Souring</busy><bar><text>About <val>{minutes} min</val> left"
+  bottle-not-filled:
+    type: error
+    sound: none
+    text: "Could not fill a bottle."
+
+mill:
+  needs-wheat:
+    type: denied
+    text: "<text>You need <denied>{amount} {item}</denied> to fill the mill"
+  wrong-item:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> in the mill"
+  not-created:
+    type: error
+    sound: none
+    text: "The {item} could not be made."
+  # Always shown: a blank text here falls back to this one.
+  contents-kept:
+    type: error
+    sound: none
+    text: "The mill's contents could not be returned. Please ask staff to check its recipe."
+
+bowl:
+  not-kneaded:
+    type: denied
+    text: "<text><denied>Knead the dough</denied> first"
+  not-prepared:
+    type: denied
+    text: "<text>You have to <denied>prepare the ingredients</denied> before cooking with them"
+  wrong-item:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> in the bowl"
+  add-first:
+    type: denied
+    text: "<text>Add <denied>{ingredient}</denied> first"
+  add-next:
+    type: denied
+    text: "<text>Add <denied>{ingredient}</denied> next"
+  has-sugar:
+    type: denied
+    text: "<text>There's <denied>already a sweetener</denied> in the bowl"
+  has-fruit:
+    type: denied
+    text: "<text>That fruit is <denied>already in the bowl"
+  fruit-full:
+    type: denied
+    text: "<text>You <denied>can't add more</denied> fruit"
+  dough-not-ready:
+    type: error
+    sound: none
+    text: "This dough cannot be collected right now."
+  cup-not-returned:
+    type: error
+    sound: none
+    text: "Could not return an empty cup."
+
+sausage:
+  only-meat:
+    type: denied
+    text: "<text>Only <denied>meat</denied> can go in the sausage maker"
+  working:
+    type: denied
+    text: "<text>The sausage maker is <denied>still working"
+  full:
+    type: denied
+    text: "<text>The sausage maker is <denied>full"
+  needs-meat:
+    type: denied
+    text: "<text>You need <denied>3 pieces of meat"
+  needs-paper:
+    type: denied
+    text: "<text>Hold <denied>paper</denied> for the casing"
+  not-created:
+    type: error
+    sound: none
+    text: "The sausage chain could not be made."
+
+trough:
+  rotten:
+    type: denied
+    text: "<text><denied>Rotten food</denied> cannot go in the trough"
+  wrong-item:
+    type: denied
+    text: "<text>Only <denied>wheat or vegetables</denied> can go in the trough"
+  needs-more:
+    type: denied
+    text: "<text>Add <denied>{amount}</denied> at a time"
+  full:
+    type: denied
+    text: "<text>The trough is <denied>full"
+  not-configured:
+    type: error
+    sound: none
+    text: "The trough is not configured correctly."
+  not-created:
+    type: error
+    sound: none
+    text: "The feed could not be made."
+
+oven:
+  wrong-piece:
+    type: denied
+    text: "<text>Only <denied>baking trays, pie tins and pizza peels</denied> can go in the oven"
+  full:
+    type: denied
+    text: "<text>The oven is <denied>full of wood"
+  no-wood:
+    type: denied
+    text: "<text><denied>Add wood</denied> before lighting the oven"
+
+pizza:
+  in-oven:
+    type: denied
+    text: "<text>Take the peel <denied>out of the oven</denied> first"
+  needs-dough:
+    type: denied
+    text: "<text>Start a pizza with <denied>a piece of dough"
+  baked:
+    type: denied
+    text: "<text>This pizza is <denied>baked</denied>, take a slice with an empty hand"
+  wrong-item:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> on a pizza"
+  has-dough:
+    type: denied
+    text: "<text>There's <denied>already dough</denied> on this peel"
+  has-sauce:
+    type: denied
+    text: "<text>This pizza <denied>already has its sauce"
+  sauce-too-late:
+    type: denied
+    text: "<text>Spread the sauce <denied>before the toppings"
+  full:
+    type: denied
+    text: "<text>There's <denied>no room</denied> for more toppings"
+  not-created:
+    type: error
+    sound: none
+    text: "This pizza can't be made right now."
+
+sandwich:
+  board-not-clear:
+    type: denied
+    text: "<text><denied>Clear the board</denied> before you start a sandwich on it"
+  wrong-item:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> in a sandwich"
+  needs-filling:
+    type: denied
+    text: "<text>Put <denied>a filling</denied> on the bread first"
+  full:
+    type: denied
+    text: "<text>There's <denied>no room</denied> for more, close the sandwich with a slice of bread"
+  not-created:
+    type: error
+    sound: none
+    text: "This sandwich can't be made right now."
+
+glaze:
+  no-roast:
+    type: denied
+    text: "<text>There's <denied>no roast here</denied> to glaze"
+  only-roasts:
+    type: denied
+    text: "<text>Only <denied>roasts</denied> can be glazed"
+  already-glazed:
+    type: denied
+    text: "<text>That roast is <denied>already glazed"
+  gone-off:
+    type: denied
+    text: "<text>That roast has <denied>gone off"
+  not-configured:
+    type: error
+    sound: none
+    text: "This glaze is not configured correctly: its track <val>{track}</val> isn't in tags.yml."
+
+plate:
+  has-salad:
+    type: denied
+    text: "<text><denied>Toss the salad</denied> in this bowl or take it out first"
+  full:
+    type: denied
+    text: "<text>There's <denied>no room left</denied> on this plate"
+
+pie:
+  in-oven:
+    type: denied
+    text: "<text>Take the tin <denied>out of the oven</denied> first"
+  needs-dough:
+    type: denied
+    text: "<text>Line the tin with <denied>a piece of dough</denied> first"
+  baked:
+    type: denied
+    text: "<text>This pie is <denied>baked</denied>, take it out with an empty hand"
+  wrong-item:
+    type: denied
+    text: "<text>That <denied>doesn't go</denied> in a pie"
+  has-dough:
+    type: denied
+    text: "<text>There's <denied>already dough</denied> in this tin"
+  full:
+    type: denied
+    text: "<text>The pie is <denied>full</denied>, bake it in the oven"
+  not-filled:
+    type: denied
+    text: "<text><denied>Fill the pie</denied> before baking it"
+  not-created:
+    type: error
+    sound: none
+    text: "This pie can't be made right now."
+
+salad:
+  full:
+    type: denied
+    text: "<text>The bowl is <denied>full</denied>, toss the salad with an empty hand"
+  extras-full:
+    type: denied
+    text: "<text>There's <denied>enough dressing and seasoning</denied> in it already"
+  has-dressing:
+    type: denied
+    text: "<text>It <denied>already has a dressing"
+  has-extra:
+    type: denied
+    text: "<text>That's <denied>already in it"
+  needs-more:
+    type: denied
+    text: "<text>Add at least <denied>{amount} ingredients</denied> before you toss it"
+  not-created:
+    type: error
+    sound: none
+    text: "This salad can't be made right now."
+
+popcorn:
+  working:
+    type: denied
+    text: "<text>It's <denied>still popping"
+  gone-off:
+    type: denied
+    text: "<text>That {item} has <denied>gone off"
+  full:
+    type: denied
+    text: "<text>It's <denied>full</denied>, it takes <val>{amount} {item}"
+  wrong-item:
+    type: denied
+    text: "<text>Only <denied>{item} and {toppings}</denied> go in"
+  toppings-full:
+    type: denied
+    text: "<text>It <denied>already has {amount} toppings"
+  has-topping:
+    type: denied
+    text: "<text>It <denied>already has {topping}"
+  not-configured:
+    type: error
+    sound: none
+    text: "This machine can't make anything: check its output in popcorn-machines.yml."
+
+sap:
+  given:
+    type: denied
+    text: "<text>This log has given its sap, try again in <denied>{minutes} min"
+  not-created:
+    type: error
+    sound: none
+    text: "No sap can be collected right now."
+
+# Planting and eating. The names of the diets are in config.yml.
+crops:
+  needs-sky:
+    type: denied
+    text: "<text>Crops must be planted outdoors with <denied>open sky</denied> above them"
+
+eating:
+  not-prepared:
+    type: denied
+    text: "<text>This <denied>needs to be prepared</denied> before you can eat it"
+  no-character:
+    type: denied
+    text: "<text>You need <denied>an active character</denied> to do that"
+  diet:
+    type: info
+    text: "Your diet is now {diet}"
+  variety:
+    type: info
+    text: "Variety: {variety} (<val>{penalty}%</val> nutrition penalty)"
+  set-by-staff:
+    type: info
+    text: "Your food was set to <val>{food}</val> by <val>{staff}</val>."
+
+# Claiming and sharing animals. Always shown, also when blank: overflow, changed, confirm and offer, because a second
+# click or a command acts on them.
 animals:
-  overflow: 'Your personal places are full. Click again within 15 seconds to claim this animal for your guild. It will stay with the guild if you leave.'
-  full: 'No animal places available. Check /animals for your account and guild limits.'
-  unavailable: 'Guild records are unavailable. Try again later.'
-  personal: 'Personal animals across your account: %s/%s'
-  capacity: '%s animals including personal animals: %s/%s'
-  asset: 'Guild property of %s, originally claimed by %s'
-  confirm: 'Confirm %s of %s to %s within 15 seconds with /animals confirm %s.'
-  offer: '%s offers you %s. Use /animals accept %s within 15 seconds to take personal ownership.'
-  done: 'Animal ownership updated for %s.'
-  denied: 'Cannot complete that action. Check ownership, character, available places and any pending offer.'
-  help: 'Look at an animal and use /animals donate, transfer <player>, assign <player>, release or unshare <player or character UUID>. Use /animals guild to list shared animals.'
-  row: '%s | %s | %s'
-  recovery: 'Use /animals disband <animal UUID> only after verifying dissolution, then /animals recover <animal UUID> <player> to offer custody.'
-  origin: 'Guild %s | original character %s | account %s | %s | next action %s'
-  shared: 'Check the co-owner list. Existing co-owners retain access after donation or transfer.'
-  wild: 'Use a renamed Ownership Token to claim this animal. Check /animals for available places.'
-  stats: 'Owned %s, untamed %s, largest loaded chunk %s, denied claims %s, last batch %s microseconds, peak %s microseconds.'
-  relink: 'Ask the current owner or guild leader to link this token again.'
-  slot: 'Co-owner %s | Use character UUID %s to revoke this share.'
-  changed: 'A personal place opened up. Click again to claim this animal for yourself.'
-  tameFirst: 'Tame this animal first, then right-click it with a renamed Ownership Token.'
+  overflow:
+    type: confirm
+    text: "Your personal places are full. Click again within 15 seconds to claim this animal for your guild. It will stay with the guild if you leave."
+  changed:
+    type: confirm
+    text: "A personal place opened up. Click again to claim this animal for yourself."
+  confirm:
+    type: confirm
+    text: "Confirm <val>{action}</val> of <val>{animal}</val> to <val>{target}</val> within 15 seconds with <accent>/animals confirm {code}</accent>."
+  offer:
+    type: confirm
+    text: "<val>{player}</val> offers you <val>{animal}</val>. Use <accent>/animals accept {code}</accent> within 15 seconds to take personal ownership."
+  shared:
+    type: warning
+    text: "Check the co-owner list. Existing co-owners retain access after donation or transfer."
+  done:
+    type: success
+    text: "Animal ownership updated for <val>{animal}</val>."
+  denied:
+    type: error
+    sound: none
+    text: "Cannot complete that action. Check ownership, character, available places and any pending offer."
+  full:
+    type: error
+    sound: none
+    text: "No animal places available. Check <accent>/animals</accent> for your account and guild limits."
+  unavailable:
+    type: error
+    sound: none
+    text: "Guild records are unavailable. Try again later."
+  relink:
+    type: error
+    sound: none
+    text: "Ask the current owner or guild leader to link this token again."
+  not-yours:
+    type: error
+    sound: none
+    text: "This is not your animal."
+  has-owner:
+    type: error
+    sound: none
+    text: "This animal already has an owner."
+  held-estate:
+    type: error
+    sound: none
+    text: "This animal has an unresolved estate. Ask staff."
+  held-owner:
+    type: error
+    sound: none
+    text: "This animal has an unresolved owner. Ask staff."
+  choose-character:
+    type: error
+    sound: none
+    text: "Choose a character before owning animals."
+  both-choose-character:
+    type: error
+    sound: none
+    text: "Both players must choose a character first."
+  not-shareable:
+    type: error
+    sound: none
+    text: "This animal cannot be shared."
+  token-not-linked:
+    type: error
+    sound: none
+    text: "Link this token to your animal first."
+  token-invalid:
+    type: error
+    sound: none
+    text: "This token does not name any animal."
+  not-found:
+    type: error
+    sound: none
+    text: "That animal can no longer be found."
+  not-removed:
+    type: error
+    sound: none
+    text: "Could not remove ownership."
+  not-ready-to-ride:
+    type: error
+    sound: none
+    text: "Your character's animal records are not ready."
+  renamed:
+    type: success
+    text: "Renamed to <val>{animal}</val>."
+  tamed:
+    type: success
+    text: "Tamed <val>{animal}</val>."
+  linked:
+    type: success
+    text: "Linked to <val>{animal}</val>."
+  already-owner:
+    type: info
+    text: "Already an owner of this animal."
+  co-owner:
+    type: success
+    text: "You are now a co-owner of <val>{animal}</val>."
+  co-owner-added:
+    type: success
+    text: "Added <val>{player}</val> as a co-owner."
+  removed:
+    type: success
+    text: "You no longer own this animal."
+  # Shown when a player rides or tames an animal nobody owns.
+  unclaimed:
+    type: warning
+    text: "This {species} is not claimed. Anyone can ride it or claim it until someone does."
+  unclaimed-leaves:
+    type: warning
+    text: "This {species} is not claimed. Unclaimed animals wander off before anyone next comes by."
+  not-claimable:
+    type: info
+    text: "This kind of animal cannot be claimed, so it will not stay."
+  how-to-claim:
+    type: info
+    text: "Right-click it with an Ownership Token renamed on an anvil to keep it."
+  how-to-claim-untamed:
+    type: info
+    text: "Tame it, then right-click it with an Ownership Token renamed on an anvil to keep it."
+  owned-count:
+    type: info
+    text: "You own <val>{count}/{max}</val> animals. See <accent>/animals</accent>."
+  own-too-many:
+    type: error
+    sound: none
+    text: "You already own <val>{count}/{max}</val> animals, so you cannot claim it."
+  how-to-release:
+    type: info
+    text: "Release one first: shift-right-click it with an empty hand, then click Remove ownership. See <accent>/animals</accent>."
+  wild:
+    type: info
+    text: "Use a renamed Ownership Token to claim this animal. Check <accent>/animals</accent> for available places."
+  tameFirst:
+    type: info
+    text: "Tame this animal first, then right-click it with a renamed Ownership Token."
+  # Caring for animals.
+  name-token:
+    type: denied
+    text: "<text><denied>Name this item</denied> on an anvil first"
+  not-tamed:
+    type: denied
+    text: "<text><denied>Tame this animal</denied> first"
+  not-tameable:
+    type: denied
+    text: "<text>This animal <denied>cannot be tamed"
+  not-neuterable:
+    type: denied
+    text: "<text>This animal <denied>cannot be neutered"
+  already-neutered:
+    type: denied
+    text: "<text>This animal is <denied>already neutered"
+  neutered:
+    type: success
+    text: "Neutered."
+  growing:
+    type: denied
+    text: "<text>This animal is <denied>still growing up"
+  not-ready-to-shear:
+    type: denied
+    text: "<text>This animal is <denied>not ready</denied> to be sheared"
+  not-ready-to-milk:
+    type: denied
+    text: "<text>This animal is <denied>not ready</denied> to be milked"
+  # Feeding an animal that cannot breed uses up the food, so these stay in chat.
+  breed-failed:
+    type: error
+    sound: none
+    text: "Could not breed this animal."
+  breed-unknown:
+    type: error
+    sound: none
+    text: "This animal cannot breed."
+  breed-unwell:
+    type: error
+    sound: none
+    text: "Hungry or dirty animals cannot breed."
+  breed-neutered:
+    type: error
+    sound: none
+    text: "Neutered animals cannot breed."
+  breed-growing:
+    type: error
+    sound: none
+    text: "This animal is still growing up."
+  breed-not-yours:
+    type: error
+    sound: none
+    text: "You must own both parents."
+  # /animals and its actions.
+  records-unavailable:
+    type: error
+    sound: none
+    text: "Animal records are not available right now."
+  only-own-list:
+    type: error
+    sound: none
+    text: "You can only list your own animals."
+  usage:
+    type: usage
+    text: "Usage: <accent>/{label} <player>"
+  choose-character-to-list:
+    type: error
+    sound: none
+    text: "Choose a character before listing animals."
+  unknown-player:
+    type: error
+    sound: none
+    text: "No player by that name has joined."
+  personal:
+    type: info
+    text: "Personal animals across your account: <val>{count}/{max}"
+  capacity:
+    type: info
+    text: "<val>{guild}</val> animals including personal animals: <val>{count}/{max}"
+  asset:
+    type: info
+    text: "Guild property of <val>{guild}</val>, originally claimed by <val>{character}"
+  help:
+    type: usage
+    text: "Look at an animal and use <accent>/animals donate</accent>, <accent>transfer <player></accent>, <accent>assign <player></accent>, <accent>release</accent> or <accent>unshare <player or character UUID></accent>. Use <accent>/animals guild</accent> to list shared animals."
+  row:
+    type: list
+    text: "<val>{animal}</val> <sep>|</sep> {id} <sep>|</sep> {owner}"
+  slot:
+    type: list
+    text: "Co-owner <val>{character}</val> <sep>|</sep> Use character UUID <val>{id}</val> to revoke this share."
+  # /animals recovery and stats, for staff.
+  recovery:
+    type: staff
+    text: "Use <accent>/animals disband <animal UUID></accent> only after verifying dissolution, then <accent>/animals recover <animal UUID> <player></accent> to offer custody."
+  origin:
+    type: list
+    text: "Guild <val>{guild}</val> <sep>|</sep> original character <val>{character}</val> <sep>|</sep> account <val>{account}</val> <sep>|</sep> {since} <sep>|</sep> next action <val>{action}"
+  stats:
+    type: staff
+    text: "Owned <val>{owned}</val>, untamed <val>{untamed}</val>, largest loaded chunk <val>{chunk}</val>, denied claims <val>{denied}</val>, last batch <val>{last}</val> microseconds, peak <val>{peak}</val> microseconds."
+
+# The list in /animals. A row is the name followed by details with the separator in front of each.
+roster:
+  own-title:
+    type: list
+    text: "<header>Your character's animals</header> ({count})"
+  title:
+    type: list
+    text: "<header>{player}'s animals</header> ({count}/{max})"
+  none:
+    type: info
+    text: "You do not own any animals yet."
+  how-to-claim:
+    type: info
+    text: "Claim one with a named Ownership Token."
+  none-other:
+    type: info
+    text: "<val>{player}</val> does not own any animals."
+  row:
+    type: list
+    text: "<bullet><val>{animal}</val>{details}"
+  separator: " <sep>·</sep> "
+  species: "{species}"
+  co-owner: "Co-owner"
+  growing: "Growing"
+  happy: "<success>Happy"
+  hungry: "<warning>Hungry"
+  dirty: "<warning>Dirty"
+  hungry-dirty: "<error>Hungry, Dirty"
+  missing: "<error>Missing"
+  missing-hover: "Not found in any saved chunk when the server started."
+  last-seen: "last seen {place}"
+  place: "{world} {coordinates}"
+  coordinates: "<val>{x}, {y}, {z}"
+  coordinates-hover: "<hint>Click to copy coordinates"
+  no-place: "<i>location not recorded yet"
+
+# The animal menu. The title uses the darker colours for light backgrounds.
+inspect:
+  title: "<accent>{animal}"
+  name: "<accent>{animal}"
+  species: "{species}"
+  state: "State: <val>{state}"
+  mature: "Mature"
+  growing: "Grows up in <val>{time}"
+  neutered: "<error>Neutered"
+  not-neutered: "<success>Not neutered"
+  happy: "<success>Happy"
+  happy-details: "Not hungry or dirty."
+  needs-care: "<error>Needs care"
+  hungry: "<warning>Hungry"
+  dirty: "<warning>Dirty"
+  decay-soon: "<warning>Decay in {hours}h"
+  decaying: "<error>Decaying (−{amount} / {time})"
+  owners: "<accent>Owners"
+  owner: "Owner: <val>{character}"
+  co-owner: "Co-owner: <val>{character}"
+  held-owner: "Unresolved owner slot (staff review)"
+  no-owner: "None (untamed)"
+  products: "<accent>Products"
+  yield: "Yield: <val>{percent}%"
+  on-slaughter: "On slaughter"
+  shear: "Shear"
+  shed: "Shed"
+  milk: "Milk"
+  eggs: "Eggs"
+  care: "<accent>Care"
+  genetics: "<accent>Genetics"
+  bar: "<val>{value}/{max}"
+  health: "Health: <val>{hearts} hearts"
+  speed: "Speed: <val>{speed} b/s"
+  jump: "Jump: <val>{height} blocks"
+  remove: "<error>Remove ownership"
+  remove-details: "<hint>Click to stop owning this animal"
+
+# /cooking, for staff, with the plugin name in front.
+command:
+  no-permission:
+    type: error
+    sound: none
+    text: "You don't have permission to do that."
+  players-only:
+    type: error
+    sound: none
+    text: "Only players can use this command."
+  help:
+    type: usage
+    text: "<accent>/cooking {command}"
+  usage:
+    type: usage
+    text: "Usage: <accent>/cooking {command}"
+  usage-builditem-console:
+    type: usage
+    text: "Usage: <accent>cooking builditem <player> <itemString></accent> (the player must be online)"
+  contexts:
+    type: usage
+    text: "Contexts: <val>{contexts}"
+  not-ready:
+    type: staff
+    text: "<error>Plugin not ready."
+  reloaded:
+    type: staff
+    text: "Reloaded <val>{models}</val> models and <val>{types}</val> food types."
+  problems:
+    type: staff
+    text: "<warning>messages.yml has <val>{count}</val> problem(s):"
+  problem:
+    type: staff
+    text: "<muted>{problem}"
+  husbandry-disabled:
+    type: staff
+    text: "<error>Husbandry is disabled in husbandry.yml."
+  husbandry-closed:
+    type: staff
+    text: "<error>Husbandry database is not open."
+  husbandry-saved:
+    type: staff
+    text: "<success>Saved <val>{count}</val> loaded animals."
+  spawn-players-only:
+    type: staff
+    text: "<error>Only players can spawn animals."
+  spawn-unknown-type:
+    type: staff
+    text: "<error>Unknown entity type."
+  spawn-wrong-type:
+    type: staff
+    text: "<error>That type is not a husbandry species."
+  spawn-genetics:
+    type: staff
+    text: "<error>Genetics must be a number."
+  spawn-care:
+    type: staff
+    text: "<error>Care must be a number."
+  spawn-failed:
+    type: staff
+    text: "<error>Failed to spawn animal."
+  spawned:
+    type: staff
+    text: "<success>Spawned <val>{animal}</val> genetics <val>{genetics}</val> care <val>{care}</val>."
+  player-offline:
+    type: staff
+    text: "<error>That player is not online."
+  player-no-character:
+    type: staff
+    text: "<error>That player has no active character."
+  food-not-a-number:
+    type: staff
+    text: "<error>Food must be a whole number."
+  food-out-of-range:
+    type: staff
+    text: "<error>Food must be between 0 and <val>{max}</val>."
+  food-not-confirmed:
+    type: staff
+    text: "<error>Could not confirm <val>{player}</val>'s food was saved: they switched character."
+  food-not-shown:
+    type: staff
+    text: "<error><val>{player}</val>'s food was saved, but they switched character before their hunger bar updated."
+  food-set:
+    type: staff
+    text: "<success>Set <val>{player}</val>'s food from <val>{before}</val> to <val>{after}</val>."
+  item-invalid:
+    type: staff
+    text: "<error>Invalid item string!"
+  item-built:
+    type: staff
+    text: "<success>Generated item(s) from string!"
+  item-built-for:
+    type: staff
+    text: "<success>Generated item(s) from string for <val>{player}</val>!"
+  food-unreadable:
+    type: staff
+    text: "<error>Failed to parse food string."
+  food-part-unreadable:
+    type: staff
+    text: "<error>Failed to parse food string: <val>{food}"
+  name-composed:
+    type: staff
+    text: "Composed name: <val>{name}"
+  quality-pickup:
+    type: staff
+    text: "Pickup quality: <val>{quality}"
+  quality-composition:
+    type: staff
+    text: "Composition quality ({context}): <val>{quality}"
+  preview-targets:
+    type: staff
+    text: "Available targets: <val>mixing_bowl"
+  preview-unknown-target:
+    type: staff
+    text: "<error>Unknown preview target.</error> Available: <val>mixing_bowl"
+  preview-no-bowl:
+    type: staff
+    text: "<error>No mixing bowl found within <val>{radius}</val> blocks."
+  preview-cleared:
+    type: staff
+    text: "<success>Cleared mixing bowl preview slots."
+  preview-all:
+    type: staff
+    text: "<success>Previewing flour, water, and yeast on the nearest mixing bowl."
+  preview-unknown-slot:
+    type: staff
+    text: "<error>Unknown slot.</error> Use flour, water, yeast, dough, all, or clear."
+  preview-no-model:
+    type: staff
+    text: "<error>No display model configured for <val>{slot}</val>."
+  preview-slot:
+    type: staff
+    text: "<success>Previewing <val>{slot}</val> on the nearest mixing bowl."
+  no-furniture:
+    type: staff
+    text: "<error>No furniture found within <val>{radius}</val> blocks."
+  # Debug output of /cooking heat and /cooking qualitytest: a title, then one line for each value.
+  debug-title:
+    type: staff
+    text: "<header>{title}"
+  debug-value:
+    type: list
+    text: "{name}: <val>{value}"

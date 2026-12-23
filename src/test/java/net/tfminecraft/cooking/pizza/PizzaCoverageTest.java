@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -299,12 +300,12 @@ class PizzaCoverageTest {
         assertFalse(click(new ItemStack(Material.STONE)).isCancelled());
 
         assertTrue(click(cheese()).isCancelled());
-        verify(env.player).sendMessage("§7Start a pizza with a piece of dough.");
+        Said.times(1, env.player, "Start a pizza with a piece of dough");
         assertNull(layer(1));
 
         when(env.furniture.isAttached()).thenReturn(true);
         assertTrue(click(dough()).isCancelled());
-        verify(env.player).sendMessage("§7Take the peel out of the oven first.");
+        Said.times(1, env.player, "Take the peel out of the oven first");
         assertNull(layer(1));
 
         env.definitions.keySet().removeIf(id -> id.startsWith("pizza_"));
@@ -331,16 +332,16 @@ class PizzaCoverageTest {
         assertEquals(0, variables.get(PizzaPeel.BAKED));
 
         click(dough());
-        verify(env.player).sendMessage("§7There's already dough on this peel.");
+        Said.times(1, env.player, "There's already dough on this peel");
         click(new ItemStack(Material.STONE));
-        verify(env.player).sendMessage("§7That doesn't go on a pizza.");
+        Said.times(1, env.player, "That doesn't go on a pizza");
 
         click(paste("Tomato"));
         assertEquals(Material.RED_DYE, layer(2).getType());
         assertTrue(modelRefs.contains("ia.sauce_tomato"));
         assertEquals(1f / 16, lift(2), 1e-6);
         click(paste("Carrot"));
-        verify(env.player).sendMessage("§7This pizza already has its sauce.");
+        Said.times(1, env.player, "This pizza already has its sauce");
 
         // Cheese has no peel model, so it lies as it looks in hand.
         click(cheese());
@@ -349,14 +350,14 @@ class PizzaCoverageTest {
         assertEquals(1.2f / 16, lift(3), 1e-6);
 
         click(paste("Carrot"));
-        verify(env.player, times(2)).sendMessage("§7This pizza already has its sauce.");
+        Said.times(2, env.player, "This pizza already has its sauce");
         // The second topping looks for its own layout first.
         click(spice("Basil"));
         assertEquals(List.of("ia.spice_basil_t1", "ia.spice_basil"), modelRefs.subList(modelRefs.size() - 2, modelRefs.size()));
         assertEquals(Material.STICK, layer(4).getType());
         assertEquals(1.5f / 16, lift(4), 1e-6);
         click(spice("Basil"));
-        verify(env.player).sendMessage("§7There's no room for more toppings.");
+        Said.times(1, env.player, "There's no room for more toppings");
         assertNull(layer(5));
 
         // An empty hand takes the top layer back, as it looks in hand.
@@ -378,7 +379,7 @@ class PizzaCoverageTest {
         click(dough());
         click(cheese());
         click(paste("Tomato"));
-        verify(env.player).sendMessage("§7Spread the sauce before the toppings.");
+        Said.times(1, env.player, "Spread the sauce before the toppings");
 
         load(CONFIG.replace("max-toppings: 2", "max-toppings: 9"));
         env.definitions.remove("pizza_4");
@@ -387,7 +388,7 @@ class PizzaCoverageTest {
         click(cheese());
         assertNotNull(layer(3));
         click(cheese());
-        verify(env.player).sendMessage("§7There's no room for more toppings.");
+        Said.times(1, env.player, "There's no room for more toppings");
     }
 
     @Test
@@ -398,13 +399,13 @@ class PizzaCoverageTest {
         PizzaPeel.setBake(env.furniture, 3, PizzaPeel.COOKED);
 
         click(cheese());
-        verify(env.player).sendMessage("§7This pizza is baked; take a slice with an empty hand.");
+        Said.times(1, env.player, "This pizza is baked, take a slice with an empty hand");
         assertNotNull(layer(3));
 
         // Even in the oven, an empty hand takes a slice, and the rest of the pizza shows the slice gone.
         when(env.furniture.isAttached()).thenReturn(true);
         click(cheese());
-        verify(env.player, times(1)).sendMessage("§7Take the peel out of the oven first.");
+        Said.times(1, env.player, "Take the peel out of the oven first");
         assertTrue(click(null).isCancelled());
         assertEquals(1, given.size());
         assertEquals(Material.PUMPKIN_PIE, given.get(0).getType());
@@ -442,7 +443,7 @@ class PizzaCoverageTest {
         PizzaPeel.setBake(env.furniture, 3, PizzaPeel.BURNT);
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
         click(null);
-        verify(env.player).sendMessage("§cThis pizza can't be made right now.");
+        Said.times(1, env.player, "This pizza can't be made right now.");
         assertNotNull(layer(1));
         assertTrue(given.isEmpty());
     }

@@ -4,6 +4,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.baking.BakingTrayRegistry;
 import net.tfminecraft.cooking.heat.HeatSources;
 import net.tfminecraft.cooking.pie.PieConfig;
@@ -29,13 +30,12 @@ public final class OvenCavityHandler implements Listener {
         if (nested == null || BakingTrayRegistry.isTray(nested) || PizzaConfig.isPeel(nested)) {
             return;
         }
-        String refused = PieConfig.isTin(nested) ? PieTin.ovenRefusal(nested)
-                : "§cOnly baking trays, pie tins and pizza peels can go in the oven.";
-        if (refused == null) {
+        boolean tin = PieConfig.isTin(nested);
+        if (tin && PieTin.fitsOven(nested)) {
             return;
         }
 
         event.setCancelled(true);
-        event.getPlayer().sendMessage(refused);
+        Texts.send(event.getPlayer(), tin ? "pie.not-filled" : "oven.wrong-piece");
     }
 }

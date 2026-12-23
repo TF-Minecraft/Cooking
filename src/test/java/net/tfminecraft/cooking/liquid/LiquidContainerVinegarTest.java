@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.liquid;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -93,9 +94,9 @@ class LiquidContainerVinegarTest {
     @Test
     void wineSoursIntoVinegarThatAnEmptyBottleDrawsOneLevelAtATime() {
         click(new ItemStack(Material.GLASS_BOTTLE));
-        assertTrue(env.messages.contains("Pour in wine or cider and let it sour to get vinegar."));
+        assertTrue(Said.all(env.player).contains("Pour in wine or cider and let it sour to get vinegar"));
         click(brew("Wheat Beer", 1));
-        assertTrue(env.messages.contains("Only wine or cider sours into vinegar."));
+        assertTrue(Said.all(env.player).contains("Only wine or cider sours into vinegar"));
 
         click(brew("Red Wine", 2));
         assertEquals(LiquidContainerState.TYPE_WINE, LiquidContainerState.getType(barrel.furniture));
@@ -107,21 +108,21 @@ class LiquidContainerVinegarTest {
         verify(env.api.getCreator(), atLeastOnce()).getItemFromPath("model.souring");
 
         click(brew("Golden Cider", 1));
-        assertTrue(env.messages.contains("This container already has wine."));
+        assertTrue(Said.all(env.player).contains("This container already has wine"));
         click(brew("Red Wine", 1));
         assertEquals(2, LiquidContainerState.getBlocks(barrel.furniture));
         click(brew("Red Wine", 1));
-        assertTrue(env.messages.contains("The container is full."));
+        assertTrue(Said.all(env.player).contains("The container is full"));
         click(new ItemStack(Material.WATER_BUCKET));
-        assertTrue(env.messages.contains("This container already has wine."));
+        assertTrue(Said.all(env.player).contains("This container already has wine"));
         click(new ItemStack(Material.PAPER));
-        assertTrue(env.messages.contains("Use an empty glass bottle for the vinegar."));
+        assertTrue(Said.all(env.player).contains("Use an empty glass bottle for the vinegar"));
 
         click(new ItemStack(Material.GLASS_BOTTLE));
-        assertTrue(env.messages.contains("The wine is still souring: about 10 minutes left."));
+        assertTrue(Said.all(env.player).contains("Souring | About 10 min left"));
         barrel.variables.put(LiquidContainerState.VAR_SOURED_AT, System.currentTimeMillis() + 30_000L);
         click(new ItemStack(Material.GLASS_BOTTLE));
-        assertTrue(env.messages.contains("The wine is still souring: about 1 minute left."));
+        assertTrue(Said.all(env.player).contains("Souring | About 1 min left"));
 
         barrel.variables.put(LiquidContainerState.VAR_SOURED_AT, 0L);
         assertTrue(LiquidContainerState.isSoured(barrel.furniture, 1L));
@@ -147,9 +148,9 @@ class LiquidContainerVinegarTest {
 
         LiquidContainerState.setType(barrel.furniture, "milk"); LiquidContainerState.setBlocks(barrel.furniture, 1);
         click(brew("Red Wine", 1));
-        assertTrue(env.messages.contains("This container already has milk."));
+        assertTrue(Said.all(env.player).contains("This container already has milk"));
         click(new ItemStack(Material.GLASS_BOTTLE));
-        assertTrue(env.messages.contains("Pour in wine or cider and let it sour to get vinegar."));
+        assertTrue(Said.all(env.player).contains("Pour in wine or cider and let it sour to get vinegar"));
 
         LiquidContainerState.clear(barrel.furniture);
         click(brew("Red Wine", 1));
@@ -158,7 +159,7 @@ class LiquidContainerVinegarTest {
         click(new ItemStack(Material.GLASS_BOTTLE));
         env.templates.remove("vinegar");
         click(new ItemStack(Material.GLASS_BOTTLE));
-        assertEquals(2, env.messages.stream().filter("Could not fill a bottle."::equals).count());
+        assertEquals(2, Said.all(env.player).stream().filter("Could not fill a bottle."::equals).count());
         assertEquals(1, LiquidContainerState.getBlocks(barrel.furniture));
 
         // A container whose type was lost still refuses a different wine.
@@ -166,6 +167,6 @@ class LiquidContainerVinegarTest {
         LiquidContainerState.setBlocks(barrel.furniture, 1);
         barrel.variables.put(LiquidContainerState.VAR_VINEGAR_ORIGIN, "Cider");
         click(brew("Red Wine", 1));
-        assertEquals(1, env.messages.stream().filter("This container already has something else."::equals).count());
+        assertEquals(1, Said.all(env.player).stream().filter("This container already has something else"::equals).count());
     }
 }

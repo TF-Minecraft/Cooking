@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.salad;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -80,7 +81,6 @@ class SaladCoverageTest {
     final List<ItemStack> given = new ArrayList<>();
     final Map<String, Object> variables = new HashMap<>();
     final Map<String, ItemStack> encoded = new HashMap<>();
-    final List<String> messages = new ArrayList<>();
     FoodItem built;
     final SaladHandler handler = new SaladHandler();
     @TempDir Path directory;
@@ -105,7 +105,6 @@ class SaladCoverageTest {
             return key;
         });
         codec.when(() -> PotReference.decodeStack(anyString())).thenAnswer(inv -> encoded.get((String) inv.getArgument(0)));
-        doAnswer(inv -> { messages.add(inv.getArgument(0)); return null; }).when(env.player).sendMessage(anyString());
         load(CONFIG);
     }
 
@@ -229,13 +228,13 @@ class SaladCoverageTest {
         click(fruit("Plum"));
         click(veg("Corn"));
         assertNull(in("input_4"));
-        assertEquals("§7The bowl is full; toss the salad with an empty hand.", messages.get(0));
+        assertEquals("The bowl is full, toss the salad with an empty hand", Said.all(env.player).get(0));
 
         load(CONFIG.replace("max-ingredients: 3", "max-ingredients: 9"));
         click(veg("Corn"));
         click(veg("Lettuce"));
         click(veg("Garlic"));
-        assertEquals(2, messages.size(), "No free slot left in the bowl");
+        assertEquals(2, Said.all(env.player).size(), "No free slot left in the bowl");
     }
 
     @Test
@@ -248,13 +247,13 @@ class SaladCoverageTest {
         assertTrue(SaladHandler.isMaking(env.furniture));
 
         click(vinegar("Cider"));
-        assertEquals("§7It already has a dressing.", messages.get(0));
+        assertEquals("It already has a dressing", Said.all(env.player).get(0));
         click(salt());
         ItemStack left = env.player.getInventory().getItemInMainHand();
         assertTrue(left.getType().isAir() || left.getAmount() == 0, "The last salt is used up");
         assertEquals(2, SaladHandler.extras(env.furniture).size());
         click(salt());
-        assertEquals("§7There's enough dressing and seasoning in it already.", messages.get(1));
+        assertEquals("There's enough dressing and seasoning in it already", Said.all(env.player).get(1));
 
         // An extra already in, an unreadable entry and something that isn't food don't stop a different one.
         load(CONFIG.replace("max-extras: 2", "max-extras: 5"));
@@ -264,10 +263,10 @@ class SaladCoverageTest {
         List<ItemStack> extras = new ArrayList<>(SaladHandler.extras(env.furniture));
         extras.add(new ItemStack(Material.STONE));
         assertNull(SaladHandler.refuseExtra(extras, pepper, SaladConfig.extraFor(pepper)));
-        assertEquals("That's already in it.", SaladHandler.refuseExtra(extras, env.resolve(salt()), SaladConfig.extraFor(pepper)));
+        assertEquals("salad.has-extra", SaladHandler.refuseExtra(extras, env.resolve(salt()), SaladConfig.extraFor(pepper)));
         FoodItem nameless = food("spice_1", "spice", null);
         assertNull(SaladHandler.refuseExtra(List.of(env.stack(nameless, Material.SUGAR, 1)), pepper, SaladConfig.extraFor(pepper)));
-        assertEquals("That's already in it.", SaladHandler.refuseExtra(List.of(env.stack(nameless, Material.SUGAR, 1)), nameless,
+        assertEquals("salad.has-extra", SaladHandler.refuseExtra(List.of(env.stack(nameless, Material.SUGAR, 1)), nameless,
                 SaladConfig.extraFor(nameless)));
         variables.put(SaladHandler.EXTRAS, 3);
         assertTrue(SaladHandler.extras(env.furniture).isEmpty());
@@ -291,7 +290,7 @@ class SaladCoverageTest {
     void tossingMakesTheSaladThatStaysInTheBowl() {
         click(veg("Tomato"));
         click(null);
-        assertEquals("§7Add at least 2 ingredients before you toss it.", messages.get(0));
+        assertEquals("Add at least 2 ingredients before you toss it", Said.all(env.player).get(0));
 
         click(cheese("Goat"));
         click(veg("Olive"));
@@ -318,7 +317,7 @@ class SaladCoverageTest {
         click(veg("Onion"));
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
         click(null);
-        assertEquals("§cThis salad can't be made right now.", messages.get(0));
+        assertEquals("This salad can't be made right now.", Said.all(env.player).get(0));
         assertNull(in("food_item"));
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(new FoodParser.Result());
         assertNull(SaladItems.build(env.player, List.of(veg("Tomato")), List.of()));

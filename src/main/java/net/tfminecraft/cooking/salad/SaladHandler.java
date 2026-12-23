@@ -1,5 +1,7 @@
 package net.tfminecraft.cooking.salad;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -66,7 +68,7 @@ public final class SaladHandler implements Listener {
             event.setCancelled(true);
             String slot = freeSlot(f);
             if (slot == null || shown.size() >= SaladConfig.maxIngredients()) {
-                p.sendMessage("§7The bowl is full; toss the salad with an empty hand.");
+                Texts.send(p, "salad.full");
                 return;
             }
             addIngredient(p, f, slot, hand, food, ingredient);
@@ -77,21 +79,21 @@ public final class SaladHandler implements Listener {
         event.setCancelled(true);
         String refused = refuseExtra(extras, food, extra);
         if (refused != null) {
-            p.sendMessage("§7" + refused);
+            Texts.send(p, refused);
             return;
         }
         addExtra(p, f, hand, extras, extra);
     }
 
-    /** Why this extra can't go in, or null when it can. */
+    /** The text that says why this extra can't go in, or null when it can. */
     static String refuseExtra(List<ItemStack> extras, FoodItem food, SandwichLayer extra) {
-        if (extras.size() >= SaladConfig.maxExtras()) return "There's enough dressing and seasoning in it already.";
+        if (extras.size() >= SaladConfig.maxExtras()) return "salad.extras-full";
         String origin = origin(food);
         for (ItemStack stack : extras) {
             FoodItem in = FoodItem.fromItem(stack);
             if (in == null) continue;
-            if (SaladConfig.isOnce(extra) && extra == SaladConfig.extraFor(in)) return "It already has a dressing.";
-            if (origin.equals(origin(in))) return "That's already in it.";
+            if (SaladConfig.isOnce(extra) && extra == SaladConfig.extraFor(in)) return "salad.has-dressing";
+            if (origin.equals(origin(in))) return "salad.has-extra";
         }
         return null;
     }
@@ -160,14 +162,14 @@ public final class SaladHandler implements Listener {
 
     private void toss(Player p, Furniture f, List<PlacedSlot> shown, List<ItemStack> extras) {
         if (shown.size() < SaladConfig.minIngredients()) {
-            p.sendMessage("§7Add at least " + SaladConfig.minIngredients() + " ingredients before you toss it.");
+            Texts.send(p, "salad.needs-more", Arg.text("amount", SaladConfig.minIngredients()));
             return;
         }
         List<ItemStack> items = new ArrayList<>();
         for (PlacedSlot slot : shown) items.add(slot.getCurrentItem());
         ItemStack salad = SaladItems.build(p, items, extras);
         if (salad == null) {
-            p.sendMessage("§cThis salad can't be made right now.");
+            Texts.send(p, "salad.not-created");
             return;
         }
         // The salad itself stays out of sight: the ingredients in the bowl show it.

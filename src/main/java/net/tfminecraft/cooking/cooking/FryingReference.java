@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.cache.ItemCache;
 import net.tfminecraft.cooking.enums.Method;
 import net.tfminecraft.cooking.enums.Tag;
@@ -117,7 +118,7 @@ public class FryingReference extends CookingReference {
             return;
         }
         if (!HeatSources.stationHasHeat(f)) {
-            p.sendMessage("§cThe pan needs heat from an oven below.");
+            Texts.send(p, "pan.no-heat");
             return;
         }
         if (f.getType() == null || f.getType().getSlot("butter") == null) {
@@ -133,7 +134,7 @@ public class FryingReference extends CookingReference {
 
         FoodItem butterFi = FoodItem.fromItem(item);
         if (butterFi == null) {
-            p.sendMessage("§cThat butter can't be used for frying.");
+            Texts.send(p, "pan.wrong-butter");
             return;
         }
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.locks.LockSupport;
@@ -95,9 +96,9 @@ class CropsCoverageTest {
     }
 
     @Test void plantingEventsDenyCoveredFoodCropsAndAllowOpenSkyOrExemptSpecies(){
-        Block crop=f.crop(0,65,0,Material.WHEAT,false);f.block(0,68,0,Material.STONE);var event=plant(crop);new CropPlantingListener().onPlant(event);assertTrue(event.isCancelled());assertEquals(CropPlantingListener.DENIAL_MESSAGE,f.player.nextMessage());
+        Block crop=f.crop(0,65,0,Material.WHEAT,false);f.block(0,68,0,Material.STONE);var event=plant(crop);new CropPlantingListener().onPlant(event);assertTrue(event.isCancelled());assertEquals("Crops must be planted outdoors with open sky above them",Said.next(f.player));
         f.block(0,68,0,Material.AIR);var open=plant(crop);new CropPlantingListener().onPlant(open);assertFalse(open.isCancelled());crop.setType(Material.NETHER_WART);f.block(0,68,0,Material.STONE);var exempt=plant(crop);new CropPlantingListener().onPlant(exempt);assertFalse(exempt.isCancelled());
-        CropConfig config=config("carrot");var custom=new CropPlantEvent(f.player,new ItemStack(Material.WHEAT_SEEDS),EquipmentSlot.HAND,crop.getLocation(),config,null,0);listener.onPlant(custom);assertTrue(custom.isCancelled());assertEquals(CropPlantingListener.DENIAL_MESSAGE,f.player.nextMessage());
+        CropConfig config=config("carrot");var custom=new CropPlantEvent(f.player,new ItemStack(Material.WHEAT_SEEDS),EquipmentSlot.HAND,crop.getLocation(),config,null,0);listener.onPlant(custom);assertTrue(custom.isCancelled());assertEquals("Crops must be planted outdoors with open sky above them",Said.next(f.player));
         var yeast=new CropPlantEvent(f.player,new ItemStack(Material.WHEAT_SEEDS),EquipmentSlot.HAND,crop.getLocation(),config("yeast"),null,0);listener.onPlant(yeast);assertFalse(yeast.isCancelled());
     }
 

@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.cooking;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -29,8 +30,8 @@ import net.tfminecraft.cooking.utils.StationAddonRules;
 
 /** Thick sauce: a roux (flour cooked in a buttered frying pan) in the saucepan makes the sauce Thick and names it so. */
 class SauceThickeningTest {
-    static final String THICK_MESSAGE_BURNT = "§cThat roux is burnt. It would spoil the sauce.";
-    static final String THICK_MESSAGE_TWICE = "§cThere's already a roux in there.";
+    static final String THICK_MESSAGE_BURNT = "That roux is burnt and would spoil the sauce";
+    static final String THICK_MESSAGE_TWICE = "There's already a roux in there";
 
     Environment env;
     SauceReference pan;
@@ -102,14 +103,14 @@ class SauceThickeningTest {
         hold(burnt, Material.BROWN_DYE, 1);
         pan.interact(env.interaction());
         assertTrue(pan.getSlots().isEmpty());
-        verify(env.player).sendMessage(THICK_MESSAGE_BURNT);
+        Said.times(1, env.player, THICK_MESSAGE_BURNT);
 
         hold(roux(), Material.BROWN_DYE, 2);
         pan.interact(env.interaction());
         pan.interact(env.interaction());
         assertEquals(1, pan.getSlots().size());
         assertEquals(1, env.player.getInventory().getItemInMainHand().getAmount());
-        verify(env.player).sendMessage(THICK_MESSAGE_TWICE);
+        Said.times(1, env.player, THICK_MESSAGE_TWICE);
     }
 
     @Test void rawFlourIsRefusedWithAHintAndOtherFoodSilently() {
@@ -118,13 +119,13 @@ class SauceThickeningTest {
         hold(env.food("flour", "grain", "Wheat"), Material.SUGAR, 1);
         pan.interact(env.interaction());
         assertTrue(pan.getSlots().isEmpty());
-        verify(env.player).sendMessage("§7Cook the flour in a buttered frying pan first: a roux thickens the sauce.");
+        Said.times(1, env.player, "Cook the flour in a buttered frying pan first: a roux thickens the sauce.");
         assertFalse(pan.canAdd(null, env.stack(env.food("flour", "grain", "Wheat"), Material.SUGAR, 1)));
 
         hold(env.food("bread", "bread", "Wheat"), Material.BREAD, 1);
         pan.interact(env.interaction());
         assertTrue(pan.getSlots().isEmpty());
-        verify(env.player, times(1)).sendMessage(anyString());
+        assertEquals(1, Said.all(env.player).size());
     }
 
     @Test void thickenerRulesStandAloneAndWithoutTheirTrack() {
