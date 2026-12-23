@@ -217,6 +217,8 @@ class PotReferenceCoverageTest {
         ItemStack salt = env.stack(env.food("salt", "salt", "Salt"), Material.SUGAR, 1);
         pot.canAdd(env.player, carrot);
         assertEquals("Use a water bucket to fill the pot", Said.next(env.player));
+        pot.secondaries.put("liquid", -1); pot.canAdd(env.player, carrot);
+        assertEquals("The water isn't boiling yet", Said.next(env.player));
         boil(pot);
         pot.secondaries.clear(); pot.canAdd(env.player, carrot);
         assertEquals("Use a water bucket to fill the pot", Said.next(env.player), "A pot scooped empty is still hot");
