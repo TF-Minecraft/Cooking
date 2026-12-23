@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.husbandry;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Path;
 import java.util.*;
@@ -42,6 +43,17 @@ class HusbandryInspectionCoverageTest {
         Cow cow = f.spawn(Cow.class); HusbandryAnimal animal = f.record(cow); animal.setName(null);
         HusbandryInspectGui.open(f.player, cow, animal);
         assertEquals("Cow", plain(f.player.getOpenInventory().getTitle())); assertEquals("Cow", name(f.player.getOpenInventory().getTopInventory(), 4));
+    }
+
+    @Test void anOwnedAnimalIsNotCalledUntamedWhenTheOwnerLineIsBlank() {
+        Cow cow = f.spawn(Cow.class); HusbandryAnimal animal = f.record(cow);
+        try (MockedStatic<Texts> blank = mockStatic(Texts.class, call -> call.getMethod().getName().equals("lore")
+                && call.getArgument(0).equals("inspect.owner") ? List.of() : call.callRealMethod())) {
+            HusbandryInspectGui.open(f.player, cow, animal);
+            assertEquals(List.of("None (untamed)"), lore(f.player.getOpenInventory().getTopInventory(), 2));
+            f.own(animal, f.player); HusbandryInspectGui.open(f.player, cow, animal);
+            assertFalse(f.player.getOpenInventory().getTopInventory().getItem(2).getItemMeta().hasLore());
+        }
     }
 
     @Test void inspectionShowsCareYieldOwnersProductsAndGrowth() {
