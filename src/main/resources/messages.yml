@@ -227,13 +227,13 @@ container:
     text: "Could not fill a bottle."
 
 mill:
-  needs-wheat:
+  needs-item:
     type: denied
     text: "<text>You need <denied>{amount} {item}</denied> to fill the mill"
   wrong-item:
     type: denied
     text: "<text>That <denied>doesn't go</denied> in the mill"
-  not-created:
+  item-not-created:
     type: error
     sound: none
     text: "The {item} could not be made."

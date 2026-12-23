@@ -120,7 +120,7 @@ public final class MillingStoneHandler implements Listener {
 
         if (hand.getAmount() < recipe.getInputCount()) {
             event.setCancelled(true);
-            Texts.send(player, "mill.needs-wheat", Arg.text("amount", recipe.getInputCount()),
+            Texts.send(player, "mill.needs-item", Arg.text("amount", recipe.getInputCount()),
                     Arg.text("item", recipe.getInputName()));
             return;
         }
@@ -156,7 +156,7 @@ public final class MillingStoneHandler implements Listener {
         ItemStack flour = buildFlour(recipe, MillingStoneState.getOutputQuality(furniture),
                 MillingStoneState.getLineage(furniture));
         if (flour == null || flour.getType().isAir()) {
-            Texts.send(player, "mill.not-created", Arg.text("item", recipe.getOutputFood().replace('_', ' ')));
+            Texts.send(player, "mill.item-not-created", Arg.text("item", recipe.getOutputFood().replace('_', ' ')));
             return;
         }
 
