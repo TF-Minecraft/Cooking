@@ -78,6 +78,12 @@ pot:
   not-mashed:
     type: denied
     text: "<text><denied>Mash the pot</denied> into soup first"
+  mash-first:
+    type: denied
+    text: "<text>Use <denied>a masher</denied> on the pot before adding more"
+  wrong-food:
+    type: denied
+    text: "<text>That <denied>can't be boiled</denied>, use cut vegetables, meat or fish"
   has-ingredient:
     type: denied
     text: "<text>That is <denied>already in the pot"
@@ -450,6 +456,16 @@ animals:
   how-to-claim-untamed:
     type: info
     text: "Tame it, then right-click it with an Ownership Token renamed on an anvil to keep it."
+  # Shown to the breeder, once for a whole herd, when a newborn would be gone after they leave.
+  newborn:
+    type: warning
+    text: "Newborn animals have no owner, even when their parents do. Unclaimed ones will be gone when you come back."
+  newborn-claim:
+    type: info
+    text: "Before you leave, right-click each one with an Ownership Token renamed on an anvil. See <accent>/animals</accent> for your free places."
+  newborn-untamed:
+    type: info
+    text: "This one has to grow up and be tamed before you can claim it, so stay nearby until then."
   owned-count:
     type: info
     text: "You own <val>{count}/{max}</val> animals. See <accent>/animals</accent>."

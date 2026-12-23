@@ -291,12 +291,14 @@ public class PotReference extends CookingReference {
     }
 
     public boolean canAdd(Player p, ItemStack i) {
+        if (!secondaries.containsKey("liquid")) {
+            Texts.send(p, "pot.needs-bucket");
+            return false;
+        }
         if(!isBoiling()) {
             Texts.send(p, "pot.not-boiling");
             return false;
         }
-        if (!secondaries.containsKey("liquid")) return false;
-        if(!slots.isEmpty() && !isSoup()) return false;
         if (i == null || i.getType() == Material.AIR) return false;
 
         // Convert item to FoodItem
@@ -307,7 +309,7 @@ public class PotReference extends CookingReference {
 
         if (extraSlotKey(cat) != null) {
             if (!isSoup()) {
-                if (p != null) Texts.send(p, "pot.not-mashed");
+                Texts.send(p, slots.isEmpty() ? "pot.not-mashed" : "pot.mash-first");
                 return false;
             }
             if (hasSlot(cat)) {
@@ -317,10 +319,14 @@ public class PotReference extends CookingReference {
             return true;
         }
 
-        if(!fi.canBeCooked()) return false;
-
-        CookData data = fi.getCookData();
-        if(!data.hasMethod(method)) return false;
+        if(!fi.canBeCooked() || !fi.getCookData().hasMethod(method)) {
+            Texts.send(p, "pot.wrong-food");
+            return false;
+        }
+        if(!slots.isEmpty() && !isSoup()) {
+            Texts.send(p, "pot.mash-first");
+            return false;
+        }
         if (mainCount() >= MAX_MAINS) {
             if (p != null) Texts.send(p, "pot.full");
             return false;

@@ -19,6 +19,7 @@ public final class HusbandryClaimHint {
     static final long COOLDOWN_MILLIS = 60_000L;
 
     private static final Map<UUID, Long> LAST_SENT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_BIRTH = new ConcurrentHashMap<>();
 
     private HusbandryClaimHint() {}
 
@@ -82,8 +83,28 @@ public final class HusbandryClaimHint {
                 claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals())) Texts.send(player, line);
     }
 
+    /**
+     * Tells a breeder to claim a newborn the cleanup would remove. Every birth restarts the cooldown, so
+     * breeding a whole herd shows this once.
+     */
+    static void born(Player breeder, Entity child) {
+        if (!needsClaim(child)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Long last = LAST_BIRTH.put(breeder.getUniqueId(), now);
+        if (last != null && now - last < COOLDOWN_MILLIS) {
+            return;
+        }
+        Texts.send(breeder, "animals.newborn");
+        // A young llama cannot be ridden, and so not tamed, until it has grown up.
+        boolean untamed = child instanceof Tameable tameable && !tameable.isTamed();
+        Texts.send(breeder, untamed ? "animals.newborn-untamed" : "animals.newborn-claim");
+    }
+
     public static void forget(UUID playerUuid) {
         LAST_SENT.remove(playerUuid);
+        LAST_BIRTH.remove(playerUuid);
     }
 
     static List<Message> lines(
