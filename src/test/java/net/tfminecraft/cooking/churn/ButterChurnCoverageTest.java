@@ -233,7 +233,7 @@ public class ButterChurnCoverageTest {
         display.remove(); e.server.getScheduler().performOneTick();
         handler.onBreak(new FurnitureBreakEvent(s.f, e.player));
         ItemDisplayMock replacement = e.display(displayId); handler.onInteract(s.interact());
-        assertTrue(Said.all(e.player).contains("Butter ready | Use a butter plate to collect it"));
+        Said.times(2, e.player, "Butter ready | Use a butter plate to collect it");
         handler.onBreak(new FurnitureBreakEvent(e.station("other").f, e.player));
     }
 

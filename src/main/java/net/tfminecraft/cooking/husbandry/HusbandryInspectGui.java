@@ -140,17 +140,26 @@ public final class HusbandryInspectGui {
 
     private static ItemStack ownersItem(UUID animalUuid) {
         List<Component> lore = new ArrayList<>();
-        for (HusbandryOwner owner : HusbandryOwnershipService.listOwners(animalUuid)) {
+        List<HusbandryOwner> owners = HusbandryOwnershipService.listOwners(animalUuid);
+        // Not read from the lines: a server may have blanked them.
+        boolean owned = !owners.isEmpty();
+        for (HusbandryOwner owner : owners) {
             lore.addAll(Texts.lore("coowner".equals(owner.role()) ? "inspect.co-owner" : "inspect.owner",
                     Arg.text("character", HusbandryIdentity.name(owner.ref()))));
         }
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository != null) {
             var asset = repository.property.title(animalUuid).asset();
-            if (asset != null) lore.addAll(HusbandryMessages.asset(asset, HusbandryGuilds.get(false)).itemLines());
+            if (asset != null) {
+                owned = true;
+                lore.addAll(HusbandryMessages.asset(asset, HusbandryGuilds.get(false)).itemLines());
+            }
+            if (repository.hasHeldOwner(animalUuid)) {
+                owned = true;
+                lore.addAll(Texts.lore("inspect.held-owner"));
+            }
         }
-        if (repository != null && repository.hasHeldOwner(animalUuid)) lore.addAll(Texts.lore("inspect.held-owner"));
-        if (lore.isEmpty()) {
+        if (!owned) {
             lore.addAll(Texts.lore("inspect.no-owner"));
         }
         return named(Material.PLAYER_HEAD, Texts.get("inspect.owners"), lore);
