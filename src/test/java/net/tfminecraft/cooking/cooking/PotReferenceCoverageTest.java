@@ -209,6 +209,41 @@ class PotReferenceCoverageTest {
     }
 
     @Test
+    void everyRefusedIngredientIsToldWhatToDo() {
+        PotReference pot = pot();
+        ItemStack carrot = env.stack(env.food("carrot", "vegetable", "Carrot", Method.POT), Material.CARROT, 1);
+        ItemStack uncut = env.stack(env.food("raw", "vegetable", "Carrot"), Material.CARROT, 1);
+        ItemStack roast = env.stack(env.food("roast", "meat", "Beef", Method.FRYING_PAN), Material.BEEF, 1);
+        ItemStack salt = env.stack(env.food("salt", "salt", "Salt"), Material.SUGAR, 1);
+        pot.canAdd(env.player, carrot);
+        assertEquals("Use a water bucket to fill the pot", Said.next(env.player));
+        pot.secondaries.put("liquid", -1); pot.canAdd(env.player, carrot);
+        assertEquals("The water isn't boiling yet", Said.next(env.player));
+        boil(pot);
+        pot.secondaries.clear(); pot.canAdd(env.player, carrot);
+        assertEquals("Use a water bucket to fill the pot", Said.next(env.player), "A pot scooped empty is still hot");
+        pot.secondaries.put("liquid", -1);
+        pot.canAdd(env.player, new ItemStack(Material.STONE));
+        assertNull(Said.next(env.player));
+        pot.canAdd(env.player, salt);
+        assertEquals("Mash the pot into soup first", Said.next(env.player));
+        for (int pieces = 0; pieces < 2; pieces++) {
+            for (ItemStack wrong : List.of(uncut, roast)) {
+                assertFalse(pot.canAdd(env.player, wrong));
+                assertEquals("That can't be boiled, use cut vegetables, meat or fish", Said.next(env.player));
+            }
+            pot.slots.put("input_1", env.resolve(carrot));
+        }
+        for (ItemStack more : List.of(carrot, salt)) {
+            assertFalse(pot.canAdd(env.player, more));
+            assertEquals("Use a masher on the pot before adding more", Said.next(env.player));
+        }
+        pot.slots.put("input_1", mashed("carrot"));
+        assertTrue(pot.canAdd(env.player, carrot));
+        assertNull(Said.next(env.player));
+    }
+
+    @Test
     void additionsRequireBoilingWaterAndAppropriateFoodAndKeepTheFiveMainLimit() {
         PotReference pot = pot();
         ItemStack carrot = env.stack(env.food("carrot", "vegetable", "Carrot", Method.POT), Material.CARROT, 1);

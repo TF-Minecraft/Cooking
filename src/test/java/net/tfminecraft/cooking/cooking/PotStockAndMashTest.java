@@ -212,7 +212,7 @@ class PotStockAndMashTest {
     void anEmptyPotMashesExactlyItsIngredientsWithoutWaterOrHeatAndServesThemByLadle() {
         // An extra goes in only once something is there to mash; on its own salt is no mash.
         hold(food("salt", 1));
-        Said.times(1, env.player, "The water isn't boiling yet");
+        Said.times(1, env.player, "Use a water bucket to fill the pot");
         assertTrue(pot.isEmpty());
 
         ItemStack potatoes = potatoes(5);
