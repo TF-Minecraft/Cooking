@@ -26,7 +26,7 @@ class HusbandryProductsTest {
                 empty(),
                 "");
         assertTrue(HusbandryProducts.hasProducts(species));
-        assertEquals(List.of("On slaughter"), HusbandryProducts.modeLines(species));
+        assertEquals(List.of("inspect.on-slaughter"), HusbandryProducts.modeKeys(species));
     }
 
     @Test
@@ -39,7 +39,7 @@ class HusbandryProductsTest {
                 countedTable(),
                 "vanilla");
         assertTrue(HusbandryProducts.hasProducts(species));
-        assertEquals(List.of("On slaughter", "Shed", "Eggs"), HusbandryProducts.modeLines(species));
+        assertEquals(List.of("inspect.on-slaughter", "inspect.shed", "inspect.eggs"), HusbandryProducts.modeKeys(species));
     }
 
     @Test
@@ -63,7 +63,7 @@ class HusbandryProductsTest {
                 empty(),
                 empty(),
                 "");
-        assertEquals(List.of("On slaughter", "Milk"), HusbandryProducts.modeLines(species));
+        assertEquals(List.of("inspect.on-slaughter", "inspect.milk"), HusbandryProducts.modeKeys(species));
     }
 
     private static HusbandrySpecies species(

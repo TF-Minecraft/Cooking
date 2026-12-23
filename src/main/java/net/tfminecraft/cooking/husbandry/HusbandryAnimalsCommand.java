@@ -21,8 +21,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 import net.tfminecraft.cooking.Cooking;
 
 public final class HusbandryAnimalsCommand implements CommandExecutor, TabCompleter, Listener {
@@ -49,12 +50,12 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         HusbandryRepository repository = Cooking.plugin == null ? null : Cooking.plugin.getHusbandryRepository();
         if (repository == null) {
-            sender.sendMessage(Component.text("Animal records are not available right now.", NamedTextColor.RED));
+            Texts.send(sender, "animals.records-unavailable");
             return true;
         }
         if (args.length > 0 && sender instanceof Player p && HusbandryActions.command(p, args, repository)) return true;
         if (args.length > 0 && !sender.hasPermission("cooking.admin")) {
-            sender.sendMessage(Component.text("You can only list your own animals.", NamedTextColor.RED));
+            Texts.send(sender, "animals.only-own-list");
             return true;
         }
         boolean self = args.length == 0;
@@ -63,20 +64,20 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
         String ownerName;
         if (self) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(Component.text("Usage: /" + label + " <player>", NamedTextColor.RED));
+                Texts.send(sender, "animals.usage", Arg.text("label", label));
                 return true;
             }
             targetId = player.getUniqueId();
             targetCharacter = HusbandryIdentity.session(player).map(session -> session.ref()).orElse(null);
             if (targetCharacter == null) {
-                sender.sendMessage(Component.text("Choose a character before listing animals.", NamedTextColor.RED));
+                Texts.send(sender, "animals.choose-character-to-list");
                 return true;
             }
             ownerName = HusbandryIdentity.name(targetCharacter);
         } else {
             OfflinePlayer offline = Bukkit.getOfflinePlayerIfCached(args[0]);
             if (offline == null) {
-                sender.sendMessage(Component.text("No player by that name has joined.", NamedTextColor.RED));
+                Texts.send(sender, "animals.unknown-player");
                 return true;
             }
             targetId = offline.getUniqueId();
@@ -91,19 +92,18 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
             }
             rows.add(new HusbandryOwned(animal, owned.role()));
         }
-        List<Component> lines = HusbandryRoster.render(ownerName, self, rows, HusbandryConfig.maxAnimals(),
+        List<Message> lines = HusbandryRoster.render(ownerName, self, rows, HusbandryConfig.maxAnimals(),
                 System.currentTimeMillis(), HusbandryLocator::isMissing);
         if (self) {
-            lines.add(1, Component.text(HusbandryMessages.text("personal", repository.countForPlayer(targetId),
-                    HusbandryConfig.maxAnimals()), net.kyori.adventure.text.format.TextColor.color(0xAAAAAA)));
-            lines.set(0, Component.text("Your character's animals (" + rows.size() + ")", NamedTextColor.GOLD));
+            lines.add(1, Texts.get("animals.personal", Arg.text("count", repository.countForPlayer(targetId)),
+                    Arg.text("max", HusbandryConfig.maxAnimals())));
         }
-        for (Component line : lines) {
-            sender.sendMessage(line);
+        for (Message line : lines) {
+            Texts.send(sender, line);
         }
         if (self && sender instanceof Player p) {
             HusbandryMessages.guildUsage(p, repository);
-            HusbandryMessages.send(p, "help");
+            Texts.send(p, "animals.help");
         }
         return true;
     }

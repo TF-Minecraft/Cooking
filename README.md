@@ -33,6 +33,10 @@ Before upgrading, keep a consistent SQLite backup including committed WAL data. 
 
 Crops are planted outdoors under open sky, beneath the glass roof of a greenhouse, or under a low pergola of slabs, stairs and signs. A harvest can become flour, dough, bread, or part of a cooked dish. Milk and meat enter their own preparation chains, and the result can be served through furniture as well as carried as food items. Cooking connects these activities into a shared system for farmers, cooks, and diners.
 
+## Messages
+
+Every text players and staff see is in `messages.yml`, except the names and lore of items. The server's copy only holds what it changes, `messages-default.yml` beside it lists every text and is rewritten at each start. `/cooking reload` reads it again and reports mistakes. Needs TLibs 2.9.0 or newer.
+
 ## Documentation
 
 [Project documentation](https://github.com/TF-Minecraft/Docs/blob/main/projects/Cooking/README.md)

@@ -3,6 +3,8 @@ package net.tfminecraft.cooking.husbandry;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.*;
 
 import java.util.*;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import org.bukkit.Bukkit;
@@ -27,7 +29,7 @@ final class HusbandryActions {
         if (!Set.of("donate", "transfer", "assign", "release", "unshare", "recover", "disband",
                 "confirm", "accept", "guild", "recovery", "stats").contains(action)) return false;
         synchronized (repo.ownershipDatabase()) {
-            if (!run(player, action, args, repo)) HusbandryMessages.send(player, "denied");
+            if (!run(player, action, args, repo)) Texts.send(player, "animals.denied");
         }
         return true;
     }
@@ -41,22 +43,25 @@ final class HusbandryActions {
             return true;
         }
         var directory = HusbandryGuilds.get(true);
-        if (directory == null) { HusbandryMessages.send(player, "unavailable"); return true; }
+        if (directory == null) { Texts.send(player, "animals.unavailable"); return true; }
         var group = directory.of(actor.ref());
         if (action.equals("guild") || action.equals("recovery")) {
             boolean recovery = action.equals("recovery");
             if (recovery ? !staff : group == null || !directory.available(actor.ref())) return false;
-            if (recovery) HusbandryMessages.send(player, "recovery");
+            if (recovery) Texts.send(player, "animals.recovery");
             else HusbandryMessages.usage(player, repo);
             for (var animal : repo.listOwnedAnimals()) {
                 var title = repo.property.title(animal.uuid());
                 var asset = title.asset();
                 if (recovery ? asset == null || (!asset.recovery() && directory.guilds.containsKey(asset.guild()))
                         : !group.id().equals(title.group(directory)) || title.held() || asset != null && asset.recovery()) continue;
-                HusbandryMessages.send(player, "row", animal.name(), animal.uuid(), asset == null
-                        ? HusbandryIdentity.name(title.primary()) : HusbandryMessages.asset(asset, directory));
-                if (recovery) HusbandryMessages.send(player, "origin", asset.guild(), asset.claimant().characterId(),
-                        asset.claimant().ownerId(), java.time.Instant.ofEpochMilli(asset.since()), asset.recovery() ? "recover" : "disband");
+                Texts.send(player, "animals.row", Arg.text("animal", animal.name()), Arg.text("id", animal.uuid()),
+                        asset == null ? Arg.text("owner", HusbandryIdentity.name(title.primary()))
+                                : Arg.component("owner", HusbandryMessages.asset(asset, directory).component()));
+                if (recovery) Texts.send(player, "animals.origin", Arg.text("guild", asset.guild()),
+                        Arg.text("character", asset.claimant().characterId()), Arg.text("account", asset.claimant().ownerId()),
+                        Arg.text("since", java.time.Instant.ofEpochMilli(asset.since())),
+                        Arg.text("action", asset.recovery() ? "recover" : "disband"));
             }
             return true;
         }
@@ -86,7 +91,8 @@ final class HusbandryActions {
                     || online != null && online.getUniqueId().equals(o.playerUuid())
                     || HusbandryIdentity.name(o.ref()).equalsIgnoreCase(query)).toList();
             if (matches.size() != 1) {
-                for (var o : slots) HusbandryMessages.send(player, "slot", HusbandryIdentity.name(o.ref()), o.characterUuid());
+                for (var o : slots) Texts.send(player, "animals.slot",
+                        Arg.text("character", HusbandryIdentity.name(o.ref())), Arg.text("id", o.characterUuid()));
                 return false;
             }
             revoke = matches.getFirst().ref();
@@ -103,10 +109,11 @@ final class HusbandryActions {
         if (!allowed(repo, directory, request, staff)) return false;
         pending.put(player.getUniqueId(), request);
         String label = repo.getAnimal(animal).orElseThrow().name();
-        HusbandryMessages.send(player, "confirm", action, label,
-                action.equals("donate") ? dest.name() : HusbandryIdentity.name(revoke == null ? target.ref() : revoke), request.code());
+        Texts.send(player, "animals.confirm", Arg.text("action", action), Arg.text("animal", label),
+                Arg.text("target", action.equals("donate") ? dest.name() : HusbandryIdentity.name(revoke == null ? target.ref() : revoke)),
+                Arg.text("code", request.code()));
         if (title.owners().stream().anyMatch(o -> "coowner".equals(o.role())))
-            HusbandryMessages.send(player, "shared");
+            Texts.send(player, "animals.shared");
         return true;
     }
 
@@ -164,16 +171,17 @@ final class HusbandryActions {
             String code = UUID.randomUUID().toString().substring(0, 8);
             offers.put(target.getUniqueId(), new Request(r.action(), r.animal(), r.actor(), r.target(), r.source(),
                     r.destination(), r.title(), System.nanoTime() + 15_000_000_000L, null, code));
-            HusbandryMessages.send(target, "offer", actor.getName(), animal.name(), code);
+            Texts.send(target, "animals.offer", Arg.text("player", actor.getName()),
+                    Arg.text("animal", animal.name()), Arg.text("code", code));
             if (r.title().owners().stream().anyMatch(o -> "coowner".equals(o.role())))
-                HusbandryMessages.send(target, "shared");
+                Texts.send(target, "animals.shared");
             return true;
         }
         commit(repo.property, r.animal(), r.action(), r.actor().ref(),
                 r.revoke() == null ? r.target().ref() : r.revoke(), r.destination());
         if (r.action().equals("release")) animal.setState(HusbandryAnimalState.UNTAMED);
-        HusbandryMessages.send(actor, "done", animal.name());
-        if (accepting) HusbandryMessages.send(target, "done", animal.name());
+        Texts.send(actor, "animals.done", Arg.text("animal", animal.name()));
+        if (accepting) Texts.send(target, "animals.done", Arg.text("animal", animal.name()));
         return true;
     }
 

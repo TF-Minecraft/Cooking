@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.utils.PlayerActionContext;
 import org.bukkit.Location;
 import org.bukkit.entity.Item;
@@ -38,7 +39,7 @@ public final class CropCustomCropsListener implements Listener {
         if (CropPlantingRule.customRequiresOpenSky(event.cropConfig().id())
                 && !CropPlantingRule.hasOpenSky(event.location())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(CropPlantingListener.DENIAL_MESSAGE);
+            Texts.send(event.getPlayer(), "crops.needs-sky");
         }
     }
 

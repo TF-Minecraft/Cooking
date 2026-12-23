@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityEnterLoveModeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryBreedListener implements Listener {
 
@@ -50,7 +51,7 @@ public final class HusbandryBreedListener implements Listener {
         clearLove(entity);
         Player feeder = event.getHumanEntity() instanceof Player player ? player : null;
         if (feeder != null) {
-            feeder.sendMessage(reason.message);
+            Texts.send(feeder, reason.key);
         }
     }
 
@@ -106,7 +107,7 @@ public final class HusbandryBreedListener implements Listener {
 
     private static void messageBreeder(EntityBreedEvent event, BlockReason reason) {
         if (event.getBreeder() instanceof Player player) {
-            player.sendMessage(reason.message);
+            Texts.send(player, reason.key);
         }
     }
 
@@ -205,17 +206,18 @@ public final class HusbandryBreedListener implements Listener {
 
     private enum BlockReason {
         NONE(""),
-        UNAVAILABLE("§cCould not breed this animal."),
-        NO_RECORD("§cThis animal cannot breed."),
-        UNWELL("§cHungry or dirty animals cannot breed."),
-        NEUTERED("§cNeutered animals cannot breed."),
-        IMMATURE("§cThis animal is still growing up."),
-        NOT_OWNER("§cYou must own both parents.");
+        UNAVAILABLE("animals.breed-failed"),
+        NO_RECORD("animals.breed-unknown"),
+        UNWELL("animals.breed-unwell"),
+        NEUTERED("animals.breed-neutered"),
+        IMMATURE("animals.breed-growing"),
+        NOT_OWNER("animals.breed-not-yours");
 
-        final String message;
+        /** The text that says so in messages.yml. */
+        final String key;
 
-        BlockReason(String message) {
-            this.message = message;
+        BlockReason(String key) {
+            this.key = key;
         }
     }
 }

@@ -8,6 +8,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.cache.FurnitureCache;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -62,7 +63,7 @@ public final class BowlEatHandler implements Listener {
 
         event.setCancelled(true);
         if (!food.isEdible()) {
-            player.sendMessage("§cThis needs to be prepared before you can eat it.");
+            Texts.send(player, "eating.not-prepared");
             return;
         }
         PlayerActionContext context = PlayerActionContext.captureOrRefuse(player);

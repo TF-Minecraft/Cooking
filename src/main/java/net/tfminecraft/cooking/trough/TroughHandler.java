@@ -9,6 +9,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.cache.FurnitureCache;
@@ -50,26 +52,26 @@ public final class TroughHandler implements Listener {
         hand = player.getInventory().getItemInMainHand();
         if (!TroughIngredients.isAllowed(food)) {
             if (food != null && TroughIngredients.isRotten(food)) {
-                player.sendMessage("§cRotten food cannot go in the trough.");
+                Texts.send(player, "trough.rotten");
             } else {
-                player.sendMessage("§cOnly wheat or vegetables can go in the trough.");
+                Texts.send(player, "trough.wrong-item");
             }
             return;
         }
 
         int perClick = ItemCache.troughItemsPerClick;
         if (perClick <= 0) {
-            player.sendMessage("§cThe trough is not configured correctly.");
+            Texts.send(player, "trough.not-configured");
             return;
         }
         if (hand.getAmount() < perClick) {
-            player.sendMessage("§cAdd " + perClick + " at a time.");
+            Texts.send(player, "trough.needs-more", Arg.text("amount", perClick));
             return;
         }
 
         String slotId = findFirstEmpty(furniture);
         if (slotId == null) {
-            player.sendMessage("§cThe trough is full.");
+            Texts.send(player, "trough.full");
             return;
         }
 
@@ -87,7 +89,7 @@ public final class TroughHandler implements Listener {
     private static void craft(Furniture furniture, Player player) {
         ItemStack feed = mintFeed();
         if (feed == null) {
-            player.sendMessage("§cCould not create feed.");
+            Texts.send(player, "trough.not-created");
             return;
         }
 

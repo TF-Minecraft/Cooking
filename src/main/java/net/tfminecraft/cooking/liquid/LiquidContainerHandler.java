@@ -10,6 +10,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.Cooking;
 import net.tfminecraft.cooking.cache.FurnitureCache;
@@ -61,7 +62,7 @@ public final class LiquidContainerHandler implements Listener {
         Player player = event.getPlayer();
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType() == Material.AIR) {
-            player.sendMessage("Hold a bucket or empty cup to use the container.");
+            Texts.send(player, "container.hold-to-use");
             return;
         }
 
@@ -78,7 +79,7 @@ public final class LiquidContainerHandler implements Listener {
             return;
         }
 
-        player.sendMessage("Hold a water bucket, milk bucket, or empty cup.");
+        Texts.send(player, "container.wrong-item");
     }
 
     @EventHandler
@@ -104,15 +105,15 @@ public final class LiquidContainerHandler implements Listener {
 
     private void handleWaterBucket(Furniture furniture, Player player) {
         if (ItemCache.blocksPerBucket <= 0) {
-            player.sendMessage("Could not empty this bucket into the container.");
+            Texts.send(player, "container.bucket-not-emptied");
             return;
         }
         if (!LiquidContainerState.canAccept(furniture, LiquidContainerState.TYPE_WATER)) {
-            player.sendMessage("This container already has milk.");
+            Texts.send(player, "container.has-milk");
             return;
         }
         if (LiquidContainerState.getBlocks(furniture) >= ItemCache.maxBlocks) {
-            player.sendMessage("The container is full.");
+            Texts.send(player, "container.full");
             return;
         }
 
@@ -129,7 +130,7 @@ public final class LiquidContainerHandler implements Listener {
 
     private void handleMilkBucket(Furniture furniture, Player player) {
         if (ItemCache.blocksPerBucket <= 0) {
-            player.sendMessage("Could not empty this bucket into the container.");
+            Texts.send(player, "container.bucket-not-emptied");
             return;
         }
         ItemStack hand = player.getInventory().getItemInMainHand();
@@ -139,11 +140,11 @@ public final class LiquidContainerHandler implements Listener {
             player.updateInventory();
         }
         if (!LiquidContainerState.canAccept(furniture, LiquidContainerState.TYPE_MILK)) {
-            player.sendMessage("This container already has water.");
+            Texts.send(player, "container.has-water");
             return;
         }
         if (LiquidContainerState.getBlocks(furniture) >= ItemCache.maxBlocks) {
-            player.sendMessage("The container is full.");
+            Texts.send(player, "container.full");
             return;
         }
 
@@ -171,7 +172,7 @@ public final class LiquidContainerHandler implements Listener {
 
     private void handleDispense(Furniture furniture, Player player) {
         if (LiquidContainerState.isEmpty(furniture)) {
-            player.sendMessage("The container is empty.");
+            Texts.send(player, "container.empty");
             return;
         }
 
@@ -191,13 +192,13 @@ public final class LiquidContainerHandler implements Listener {
         }
 
         if (cup == null || cup.getType().isAir()) {
-            player.sendMessage("Could not fill a cup.");
+            Texts.send(player, "container.cup-not-filled");
             return;
         }
 
         boolean lastCup = hand.getAmount() <= 1;
         if (!lastCup && !hasStorageSlot(player)) {
-            player.sendMessage("You have no room to carry another cup.");
+            Texts.send(player, "container.no-room");
             return;
         }
 

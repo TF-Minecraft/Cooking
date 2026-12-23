@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipService.Result.*;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Path;
 import java.util.*;
 import net.tfminecraft.tlibs.character.CharacterRef;
@@ -52,7 +53,7 @@ class HusbandryGuildTest {
 
     String confirmation(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
         String line;
-        while ((line = player.nextMessage()) != null) {
+        while ((line = Said.next(player)) != null) {
             var match = java.util.regex.Pattern.compile("/animals confirm ([a-f0-9]{8})").matcher(line);
             if (match.find()) return match.group(1);
         }
@@ -97,7 +98,7 @@ class HusbandryGuildTest {
 
     void accept(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
         String line;
-        while ((line = player.nextMessage()) != null) {
+        while ((line = Said.next(player)) != null) {
             var match = java.util.regex.Pattern.compile("/animals accept ([a-f0-9]{8})").matcher(line);
             if (match.find()) {
                 command(player, "accept", "wrong");
@@ -170,6 +171,14 @@ class HusbandryGuildTest {
         assertFalse(HusbandryOwnershipService.canManage(farm.player, wild.uuid()));
         assertFalse(HusbandryOwnershipService.canAccept(farm.player));
         assertFalse(property.fits(null, property.title(cow.uuid()), b, true));
+    }
+
+    @Test void theAnimalMenuNamesTheGuildInsteadOfCallingItUntamed() {
+        donate();
+        HusbandryInspectGui.open(farm.player, farm.spawn(Cow.class), cow);
+        List<String> owners = farm.player.getOpenInventory().getTopInventory().getItem(2).getItemMeta().getLore();
+        assertEquals(1, owners.size());
+        assertTrue(owners.get(0).replaceAll("§.", "").startsWith("Guild property of "), owners::toString);
     }
 
     @Test void confirmationsAndAcceptanceAreBoundToCurrentTitleAndMembership() {

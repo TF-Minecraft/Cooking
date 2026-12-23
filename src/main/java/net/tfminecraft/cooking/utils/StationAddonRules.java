@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.cache.NamingConfig;
 import net.tfminecraft.cooking.item.FoodItem;
 import net.tfminecraft.cooking.item.tag.TagTrack;
@@ -49,7 +50,7 @@ public final class StationAddonRules {
         }
         if (hasSweetener(slots)) {
             if (player != null) {
-                player.sendMessage("§cSugar is already in the pan.");
+                Texts.send(player, "pan.has-sugar");
             }
             return false;
         }
@@ -98,13 +99,13 @@ public final class StationAddonRules {
         }
         if (hasDuplicateOrigin(slots, incoming)) {
             if (player != null) {
-                player.sendMessage("§cThat ingredient is already in there.");
+                Texts.send(player, "pan.has-ingredient");
             }
             return false;
         }
         if (countAddons(slots) >= NamingConfig.getAddonMax()) {
             if (player != null) {
-                player.sendMessage("§cYou can't add more garnish or spice.");
+                Texts.send(player, "pan.garnish-full");
             }
             return false;
         }

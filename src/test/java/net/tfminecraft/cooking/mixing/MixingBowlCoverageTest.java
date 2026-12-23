@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.*;
 import net.tfminecraft.cooking.cache.ItemCache;
 import net.tfminecraft.cooking.cache.NamingConfig;
@@ -100,11 +101,11 @@ class MixingBowlCoverageTest {
         handler.onInteract(e.station("other").interact());
         handler.onInteract(s.interact()); assertTrue(s.active.isEmpty());
         e.hold(new ItemStack(Material.STONE, 2)); var wrong = s.interact(); handler.onInteract(wrong);
-        assertTrue(wrong.isCancelled()); assertTrue(e.messages.contains("§cAdd flour first."));
+        assertTrue(wrong.isCancelled()); assertTrue(Said.all(e.player).contains("Add flour first"));
         e.hold(new ItemStack(Material.WHEAT, 2)); var raw = s.interact(); handler.onInteract(raw);
-        assertTrue(raw.isCancelled()); assertEquals(2, e.player.getInventory().getItemInMainHand().getAmount()); assertTrue(e.messages.getLast().contains("prepare"));
-        addFlour(); e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(e.messages.contains("§cAdd water next."));
-        addWater(Material.WATER_BUCKET, 1); e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(e.messages.contains("§cAdd yeast next."));
+        assertTrue(raw.isCancelled()); assertEquals(2, e.player.getInventory().getItemInMainHand().getAmount()); assertTrue(Said.all(e.player).getLast().contains("prepare"));
+        addFlour(); e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(Said.all(e.player).contains("Add water next"));
+        addWater(Material.WATER_BUCKET, 1); e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(Said.all(e.player).contains("Add yeast next"));
         e.hold(new ItemStack(Material.BROWN_MUSHROOM)); handler.onInteract(s.interact()); assertEquals(MixingBowlStage.HAS_WATER, MixingBowlState.getStage(s.f));
     }
 
@@ -183,14 +184,14 @@ class MixingBowlCoverageTest {
         e.hold(new ItemStack(Material.SUGAR, 2)); handler.onInteract(s.interact());
         assertTrue(MixingBowlState.hasSugar(s.f)); assertEquals(4, MixingBowlState.getSugarQuality(s.f)); assertEquals(0, MixingBowlState.getSugarFreshness(s.f)); assertEquals("Sugar", MixingBowlState.getSugarOrigin(s.f)); assertEquals(sugar.getLineage(), MixingBowlState.getSugarLineage(s.f)); assertEquals(1, e.player.getInventory().getItemInMainHand().getAmount());
         e.converter.when(() -> IngredientConverter.convertIfNeeded(any(), any())).thenAnswer(call -> call.getArgument(1));
-        handler.onInteract(s.interact()); assertEquals(1, e.player.getInventory().getItemInMainHand().getAmount()); assertTrue(e.messages.getLast().contains("already"));
+        handler.onInteract(s.interact()); assertEquals(1, e.player.getInventory().getItemInMainHand().getAmount()); assertTrue(Said.all(e.player).getLast().contains("already"));
         FoodItem apple = e.food("apple", "fruit", "Apple", 3, 12); apple.setLineage(IngredientLineage.ofExtra("Apple"));
         add(apple, Material.APPLE); assertEquals(List.of("Apple"), MixingBowlState.getFruitOrigins(s.f)); assertEquals(List.of(12), MixingBowlState.getFruitFreshness(s.f)); assertEquals(List.of(apple.getLineage()), MixingBowlState.getFruitLineages(s.f));
-        add(apple, Material.APPLE); assertEquals(List.of("Apple"), MixingBowlState.getFruitOrigins(s.f)); assertTrue(e.messages.getLast().contains("already"));
+        add(apple, Material.APPLE); assertEquals(List.of("Apple"), MixingBowlState.getFruitOrigins(s.f)); assertTrue(Said.all(e.player).getLast().contains("already"));
         add(e.food("pear", "fruit", "Pear", 2, 8), Material.APPLE); add(e.food("plum", "fruit", "Plum", 2, 8), Material.APPLE);
-        assertEquals(List.of("Apple", "Pear"), MixingBowlState.getFruitOrigins(s.f)); assertTrue(e.messages.getLast().contains("more fruit"));
-        add(e.food("carrot", "vegetable", "Carrot", 2, 0), Material.CARROT); assertTrue(e.messages.getLast().contains("doesn't go"));
-        e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(e.messages.getLast().contains("doesn't go"));
+        assertEquals(List.of("Apple", "Pear"), MixingBowlState.getFruitOrigins(s.f)); assertTrue(Said.all(e.player).getLast().contains("more fruit"));
+        add(e.food("carrot", "vegetable", "Carrot", 2, 0), Material.CARROT); assertTrue(Said.all(e.player).getLast().contains("doesn't go"));
+        e.hold(new ItemStack(Material.STONE)); handler.onInteract(s.interact()); assertTrue(Said.all(e.player).getLast().contains("doesn't go"));
     }
 
     @Test void fruitWithoutOriginIsRejectedAndBlankIngredientOriginsUseDocumentedFallbacks() {
@@ -198,7 +199,7 @@ class MixingBowlCoverageTest {
         assertEquals("Wheat", MixingBowlState.getFlourOrigin(s.f)); assertEquals("Yeast", MixingBowlState.getYeastOrigin(s.f));
         for (String origin : Arrays.asList(null, " ")) {
             add(e.food("fruit", "fruit", origin, 3, 0), Material.APPLE);
-            assertTrue(MixingBowlState.getFruitOrigins(s.f).isEmpty()); assertTrue(e.messages.getLast().contains("doesn't go"));
+            assertTrue(MixingBowlState.getFruitOrigins(s.f).isEmpty()); assertTrue(Said.all(e.player).getLast().contains("doesn't go"));
         }
     }
 
@@ -221,7 +222,7 @@ class MixingBowlCoverageTest {
         var unready = s.take(null, "dough");
         handler.onTake(unready);
         assertTrue(unready.isCancelled());
-        assertTrue(e.messages.getLast().contains("Knead"));
+        assertTrue(Said.all(e.player).getLast().contains("Knead"));
 
         MixingBowlState.setStage(s.f, MixingBowlStage.DOUGH_READY);
         MixingBowlState.setFlourQuality(s.f, 4);
@@ -233,11 +234,11 @@ class MixingBowlCoverageTest {
         assertTrue(missing.isCancelled());
         assertEquals(MixingBowlStage.DOUGH_READY, MixingBowlState.getStage(s.f));
 
-        e.messages.clear();
+        Said.clear();
         FurnitureBreakEvent failedBreak = new FurnitureBreakEvent(s.f, e.player);
         handler.onBreak(failedBreak);
         assertTrue(failedBreak.isCancelled(), "A missing dough template must not discard a finished batch");
-        assertEquals(List.of("§cThis dough cannot be collected right now."), e.messages);
+        assertEquals(List.of("This dough cannot be collected right now."), Said.all(e.player));
         assertEquals(saved, s.variables);
         assertSame(layer, s.active.get("dough"));
         verify(layer, never()).clearModel();
@@ -271,12 +272,12 @@ class MixingBowlCoverageTest {
         e.templates.get("dough").setModel(new FoodModel(new ItemStack(Material.AIR)));
         e.builder.close(); // Use the real renderer: an AIR model produces no output item.
 
-        e.messages.clear();
+        Said.clear();
         FurnitureBreakEvent event = new FurnitureBreakEvent(s.f, e.player);
         handler.onBreak(event);
 
         assertTrue(event.isCancelled(), "Failed dough rendering must leave the bowl and its batch recoverable");
-        assertEquals(List.of("§cThis dough cannot be collected right now."), e.messages);
+        assertEquals(List.of("This dough cannot be collected right now."), Said.all(e.player));
         assertEquals(saved, s.variables);
         assertSame(layer, s.active.get("dough"));
         assertEquals(displayed, layer.getCurrentItem());

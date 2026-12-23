@@ -16,6 +16,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.cache.FurnitureCache;
 import net.tfminecraft.cooking.cache.ItemCache;
@@ -49,7 +50,7 @@ public final class SausageMakerHandler implements Listener {
         FoodItem food = FoodItem.fromItem(event.getItem());
         if (!SausageMeatRules.isMeat(food)) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cOnly meat can go in the sausage maker.");
+            Texts.send(event.getPlayer(), "sausage.only-meat");
         }
     }
 
@@ -62,7 +63,7 @@ public final class SausageMakerHandler implements Listener {
 
         if (SausageMakerAnimation.isAnimating(furniture)) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cWait…");
+            Texts.send(event.getPlayer(), "sausage.working");
             return;
         }
 
@@ -79,14 +80,14 @@ public final class SausageMakerHandler implements Listener {
         if (SausageMeatRules.isMeat(heldFood)) {
             event.setCancelled(true);
             if (!tryFillFirstEmpty(furniture, player, hand)) {
-                player.sendMessage("§cThe sausage maker is full.");
+                Texts.send(player, "sausage.full");
             }
             return;
         }
 
         if (!emptyHand && heldFood != null) {
             event.setCancelled(true);
-            player.sendMessage("§cOnly meat can go in the sausage maker.");
+            Texts.send(player, "sausage.only-meat");
             return;
         }
 
@@ -99,13 +100,13 @@ public final class SausageMakerHandler implements Listener {
 
         if (!hasAllMeats(furniture)) {
             event.setCancelled(true);
-            player.sendMessage("§cNeed 3 meats.");
+            Texts.send(player, "sausage.needs-meat");
             return;
         }
 
         if (!hasPaper(player)) {
             event.setCancelled(true);
-            player.sendMessage("§cHold paper to casing.");
+            Texts.send(player, "sausage.needs-paper");
             return;
         }
 
@@ -161,7 +162,7 @@ public final class SausageMakerHandler implements Listener {
             return;
         }
         if (!paperAvailable) {
-            player.sendMessage("§cHold paper to casing.");
+            Texts.send(player, "sausage.needs-paper");
             return;
         }
 
@@ -170,7 +171,7 @@ public final class SausageMakerHandler implements Listener {
             return;
         }
         if (chain == null || chain.getType().isAir()) {
-            player.sendMessage("§cCould not make sausage chain.");
+            Texts.send(player, "sausage.not-created");
             return;
         }
 

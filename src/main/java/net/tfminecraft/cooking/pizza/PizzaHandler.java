@@ -14,6 +14,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.Cooking;
 import net.tfminecraft.cooking.events.DishCookedEvent;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -57,9 +58,9 @@ public final class PizzaHandler implements Listener {
             if (food == null) return;
             event.setCancelled(true);
             if (f.isAttached()) {
-                p.sendMessage("§7Take the peel out of the oven first.");
+                Texts.send(p, "pizza.in-oven");
             } else if (!PizzaConfig.isBase(layer)) {
-                p.sendMessage("§7Start a pizza with a piece of dough.");
+                Texts.send(p, "pizza.needs-dough");
             } else {
                 PizzaPeel.setBake(f, 0, PizzaPeel.RAW);
                 place(p, f, slots.get(0), hand, food, layer);
@@ -80,19 +81,19 @@ public final class PizzaHandler implements Listener {
 
         event.setCancelled(true);
         if (f.isAttached()) {
-            p.sendMessage("§7Take the peel out of the oven first.");
+            Texts.send(p, "pizza.in-oven");
         } else if (baked > PizzaPeel.RAW) {
-            p.sendMessage("§7This pizza is baked; take a slice with an empty hand.");
+            Texts.send(p, "pizza.baked");
         } else if (layer == null) {
-            p.sendMessage("§7That doesn't go on a pizza.");
+            Texts.send(p, "pizza.wrong-item");
         } else if (PizzaConfig.isBase(layer)) {
-            p.sendMessage("§7There's already dough on this peel.");
+            Texts.send(p, "pizza.has-dough");
         } else if (PizzaConfig.isSauce(layer)) {
             if (layers.size() == 1) place(p, f, slots.get(1), hand, food, layer);
-            else if (PizzaConfig.isSauce(layerOf(layers.get(1)))) p.sendMessage("§7This pizza already has its sauce.");
-            else p.sendMessage("§7Spread the sauce before the toppings.");
+            else if (PizzaConfig.isSauce(layerOf(layers.get(1)))) Texts.send(p, "pizza.has-sauce");
+            else Texts.send(p, "pizza.sauce-too-late");
         } else if (toppings(layers) >= PizzaConfig.maxToppings() || layers.size() >= slots.size()) {
-            p.sendMessage("§7There's no room for more toppings.");
+            Texts.send(p, "pizza.full");
         } else {
             place(p, f, slots.get(layers.size()), hand, food, layer);
         }
@@ -180,7 +181,7 @@ public final class PizzaHandler implements Listener {
         boolean first = PizzaPeel.left(f) == PizzaConfig.slices();
         ItemStack slice = slice(p, f, layers, baked);
         if (slice == null) {
-            p.sendMessage("§cThis pizza can't be made right now.");
+            Texts.send(p, "pizza.not-created");
             return;
         }
         int left = PizzaPeel.left(f) - 1;

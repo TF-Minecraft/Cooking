@@ -24,6 +24,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
@@ -325,7 +326,7 @@ public class SauceReference extends CookingReference {
 
         ItemStack output = ItemBuilder.buildSingleWithQuality(sauce, ladle, quality);
         if (output == null) {
-            p.sendMessage("§cThis sauce cannot be served right now.");
+            Texts.send(p, "saucepan.not-served");
             return;
         }
 
@@ -390,7 +391,7 @@ public class SauceReference extends CookingReference {
         }
         if (!secondaries.containsKey("liquid") && isWrongSaucepanWater(item)) {
 
-            p.sendMessage("Use a cup of water to fill the saucepan.");
+            Texts.send(p, "saucepan.needs-cup");
 
             return;
 
@@ -458,7 +459,7 @@ public class SauceReference extends CookingReference {
     /** A finished alcoholic brew replaces the water or milk, so both add-in slots stay free. */
     private void pourBrew(Player p, BrewLiquid poured) {
         if (!poured.alcoholic()) {
-            p.sendMessage("§cOnly alcoholic brews can go in the saucepan.");
+            Texts.send(p, "saucepan.wrong-brew");
             return;
         }
         if (f.getType() == null || f.getType().getSlot("liquid") == null) return;

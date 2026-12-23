@@ -7,12 +7,12 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import net.tfminecraft.tlibs.character.Characters;
 
 /** One player action, including standalone play without a character provider. */
 public record PlayerActionContext(Player player, CharacterSession session) {
-    public static final String NO_CHARACTER_MESSAGE = "§cYou need an active character to do that.";
     private static final int REFUSAL_COOLDOWN_TICKS = 60;
     private static final Map<UUID, Refusal> lastRefusal = new HashMap<>();
 
@@ -37,7 +37,7 @@ public record PlayerActionContext(Player player, CharacterSession session) {
                 // Only refusals still inside the cooldown matter, so the map holds at most a few seconds' worth.
                 lastRefusal.values().removeIf(old -> now - old.tick() >= REFUSAL_COOLDOWN_TICKS);
                 lastRefusal.put(player.getUniqueId(), new Refusal(new WeakReference<>(player), now));
-                player.sendMessage(NO_CHARACTER_MESSAGE);
+                Texts.send(player, "eating.no-character");
             }
         }
         return context;

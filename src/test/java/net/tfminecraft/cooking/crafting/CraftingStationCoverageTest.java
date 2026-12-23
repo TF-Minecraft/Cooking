@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
@@ -609,7 +610,7 @@ public class CraftingStationCoverageTest {
         FurnitureSlotItemTakeEvent take = env.takeEvent("input_1", pour.getItem());
         station.removeItem(take);
         assertTrue(take.isCancelled());
-        verify(env.player).sendMessage(contains("can't go back"));
+        assertTrue(Said.all(env.player).getFirst().contains("can't go back"));
         assertTrue(station.getSlots().containsKey("input_1"));
 
         for (int n = 0; n < inventory.getSize(); n++) inventory.setItem(n, new ItemStack(Material.DIRT, 64));

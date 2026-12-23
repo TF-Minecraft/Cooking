@@ -20,6 +20,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.utils.InventoryAdder;
 
 public final class HusbandryHarvestListener implements Listener {
@@ -65,12 +66,12 @@ public final class HusbandryHarvestListener implements Listener {
         HusbandryAnimal animal = stored.get();
         long now = System.currentTimeMillis();
         if (!HusbandryGrowth.isMature(animal, now)) {
-            player.sendMessage("§cThis animal is still growing up.");
+            Texts.send(player, "animals.growing");
             return;
         }
         if (onMilkCooldown(animal, living.getType(), now)) {
             if (shouldMessageCooldown(animal, now)) {
-                player.sendMessage("§cThis animal is not ready to be milked.");
+                Texts.send(player, "animals.not-ready-to-milk");
             }
             return;
         }

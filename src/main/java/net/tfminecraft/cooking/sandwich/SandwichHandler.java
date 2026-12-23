@@ -14,6 +14,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.Cooking;
 import net.tfminecraft.cooking.events.DishCookedEvent;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -53,7 +54,7 @@ public final class SandwichHandler implements Listener {
             if (layer == null || !layer.isBread()) return;
             event.setCancelled(true);
             if (!f.getActiveSlots().isEmpty()) {
-                p.sendMessage("§7Clear the board before you start a sandwich on it.");
+                Texts.send(p, "sandwich.board-not-clear");
                 return;
             }
             place(p, f, slots.get(0), hand, food, layer);
@@ -68,17 +69,17 @@ public final class SandwichHandler implements Listener {
         }
         if (layer == null) {
             if (emptyHand) takeTop(p, f, layers);
-            else p.sendMessage("§7That doesn't go in a sandwich.");
+            else Texts.send(p, "sandwich.wrong-item");
             return;
         }
         if (layer.isBread()) {
-            if (layers.size() == 1) p.sendMessage("§7Put a filling on the bread first.");
+            if (layers.size() == 1) Texts.send(p, "sandwich.needs-filling");
             else place(p, f, slots.get(layers.size()), hand, food, layer);
             return;
         }
         // A filling must leave room for the slice that closes the sandwich.
         if (layers.size() - 1 >= SandwichConfig.maxFillings() || layers.size() + 1 >= slots.size()) {
-            p.sendMessage("§7There's no room for more; close the sandwich with a slice of bread.");
+            Texts.send(p, "sandwich.full");
             return;
         }
         place(p, f, slots.get(layers.size()), hand, food, layer);
@@ -148,7 +149,7 @@ public final class SandwichHandler implements Listener {
     private void pickUp(Player p, Furniture f, List<PlacedSlot> layers) {
         ItemStack sandwich = SandwichItems.build(p, items(layers));
         if (sandwich == null) {
-            p.sendMessage("§cThis sandwich can't be made right now.");
+            Texts.send(p, "sandwich.not-created");
             return;
         }
         for (PlacedSlot slot : layers) clear(f, slot);

@@ -23,6 +23,7 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.Cooking;
@@ -134,13 +135,13 @@ public class CraftingManager implements Listener {
         if (FurnitureCache.isFirePit(f) && e.getSlot().getId().equals("content")) {
             if (!HeatSources.stationHasHeat(f)) {
                 e.setCancelled(true);
-                e.getPlayer().sendMessage("§cLight the campfire under the fire pit first.");
+                Texts.send(e.getPlayer(), "fire-pit.not-lit");
                 return;
             }
             FoodItem fi = FoodItem.fromItem(e.getItem());
             if (fi == null || !fi.getCookData().hasMethod(Method.FIRE_PIT)) {
                 e.setCancelled(true);
-                e.getPlayer().sendMessage("§cOnly whole roasts can be cooked on a fire pit.");
+                Texts.send(e.getPlayer(), "fire-pit.wrong-food");
                 return;
             }
         }
@@ -237,7 +238,7 @@ public class CraftingManager implements Listener {
             e.setCancelled(true);
             if (emptyHand && hasMeatOnSpit(f)) {
                 if (!HeatSources.stationHasHeat(f)) {
-                    e.getPlayer().sendMessage("§cLight the campfire under the fire pit first.");
+                    Texts.send(e.getPlayer(), "fire-pit.not-lit");
                     return;
                 }
                 if (isOnFirePitCooldown(f)) return;

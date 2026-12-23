@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.husbandry;
 
+import net.kyori.adventure.text.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,9 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public final class HusbandryInspectGui {
@@ -29,55 +33,54 @@ public final class HusbandryInspectGui {
 
     private HusbandryInspectGui() {}
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public static void open(Player player, LivingEntity entity, HusbandryAnimal animal) {
         if (player == null || entity == null || animal == null) {
             return;
         }
         boolean mount = HusbandryMounts.isMount(entity);
         HusbandryInspectHolder holder = new HusbandryInspectHolder(animal.uuid(), HusbandryIdentity.session(player).orElse(null));
+        String species = HusbandryEntities.displayName(entity.getType());
         String displayName = animal.name();
         if (displayName == null || displayName.isBlank() || "???".equals(displayName.trim())) {
-            displayName = HusbandryEntities.displayName(entity.getType());
+            displayName = species;
         }
-        String title = "§6" + displayName;
-        Inventory inv = Bukkit.createInventory(holder, INVENTORY_SIZE, title);
+        Arg name = Arg.text("animal", displayName);
+        Inventory inv = Bukkit.createInventory(holder, INVENTORY_SIZE,
+                Texts.get("inspect.title", name).onLightBackground().component());
         holder.setInventory(inv);
 
         int careMax = HusbandryConfig.careMax();
         int yieldPct = HusbandryGuiBars.yieldPercent(animal);
 
         inv.setItem(0, statusItem(animal));
-        inv.setItem(1, named(Material.SHEARS, animal.neutered() ? "§cNeutered" : "§aNot neutered", List.of()));
+        inv.setItem(1, named(Material.SHEARS,
+                Texts.get(animal.neutered() ? "inspect.neutered" : "inspect.not-neutered"), List.of()));
         inv.setItem(2, ownersItem(animal.uuid()));
-        inv.setItem(4, named(Material.NAME_TAG, "§6" + displayName,
-                List.of("§7" + entity.getType().name(), "§7State: " + animal.state().storage(),
-                        growingLine(animal))));
+        List<Component> about = new ArrayList<>(Texts.lore("inspect.species", Arg.text("species", species)));
+        about.addAll(Texts.lore("inspect.state", Arg.text("state", animal.state().storage())));
+        about.addAll(growingLine(animal));
+        inv.setItem(4, named(Material.NAME_TAG, Texts.get("inspect.name", name), about));
         ItemStack products = productsItem(entity.getType(), yieldPct);
         if (products != null) {
             inv.setItem(PRODUCTS_SLOT, products);
         }
 
-        HusbandryGuiBars.fillBar(inv, CARE_BAR_START, "Care", animal.care(), careMax);
-        HusbandryGuiBars.fillBar(inv, GENETICS_BAR_START, "Genetics", animal.genetics(),
+        HusbandryGuiBars.fillBar(inv, CARE_BAR_START, "inspect.care", animal.care(), careMax);
+        HusbandryGuiBars.fillBar(inv, GENETICS_BAR_START, "inspect.genetics", animal.genetics(),
                 HusbandryConfig.maxGenetics());
 
         if (mount) {
-            inv.setItem(MOUNT_HEALTH_SLOT, named(Material.GOLDEN_APPLE,
-                    "§dHealth: " + String.format("%.1f", HusbandryMounts.healthHearts(entity)) + " hearts",
-                    List.of()));
-            inv.setItem(MOUNT_SPEED_SLOT, named(Material.FEATHER,
-                    "§bSpeed: " + String.format("%.2f", HusbandryMounts.speedBlocksPerSecond(entity)) + " b/s",
-                    List.of()));
-            inv.setItem(MOUNT_JUMP_SLOT, named(Material.LEATHER_BOOTS,
-                    "§aJump: " + String.format("%.2f", HusbandryMounts.jumpBlockHeight(entity)) + " blocks",
-                    List.of()));
+            inv.setItem(MOUNT_HEALTH_SLOT, named(Material.GOLDEN_APPLE, Texts.get("inspect.health",
+                    Arg.text("hearts", String.format("%.1f", HusbandryMounts.healthHearts(entity)))), List.of()));
+            inv.setItem(MOUNT_SPEED_SLOT, named(Material.FEATHER, Texts.get("inspect.speed",
+                    Arg.text("speed", String.format("%.2f", HusbandryMounts.speedBlocksPerSecond(entity)))), List.of()));
+            inv.setItem(MOUNT_JUMP_SLOT, named(Material.LEATHER_BOOTS, Texts.get("inspect.jump",
+                    Arg.text("height", String.format("%.2f", HusbandryMounts.jumpBlockHeight(entity)))), List.of()));
         }
 
         if (HusbandryOwnershipService.isOwner(player, animal.uuid())) {
-            inv.setItem(REMOVE_SLOT, named(Material.WRITABLE_BOOK, "§4Remove ownership",
-                    List.of("§7Click to stop owning this animal.")));
+            inv.setItem(REMOVE_SLOT, named(Material.WRITABLE_BOOK, Texts.get("inspect.remove"),
+                    Texts.lore("inspect.remove-details")));
         }
         player.openInventory(inv);
     }
@@ -87,41 +90,41 @@ public final class HusbandryInspectGui {
         if (species == null || !HusbandryProducts.hasProducts(species)) {
             return null;
         }
-        List<String> lore = new ArrayList<>();
-        lore.add("§aYield " + yieldPct + "%");
-        for (String line : HusbandryProducts.modeLines(species)) {
-            lore.add("§7" + line);
+        List<Component> lore = new ArrayList<>(Texts.lore("inspect.yield", Arg.text("percent", yieldPct)));
+        for (String key : HusbandryProducts.modeKeys(species)) {
+            lore.addAll(Texts.lore(key));
         }
-        return named(Material.CHEST, "§6Products", lore);
+        return named(Material.CHEST, Texts.get("inspect.products"), lore);
     }
 
-    private static String growingLine(HusbandryAnimal animal) {
+    private static List<Component> growingLine(HusbandryAnimal animal) {
         if (HusbandryGrowth.isMature(animal, System.currentTimeMillis())) {
-            return "§7Mature";
+            return Texts.lore("inspect.mature");
         }
         Long matureAt = animal.matureAt();
         long remaining = Math.max(0L, matureAt - System.currentTimeMillis());
-        return "§7Grows up in " + TimeFormatter.formatTime((int) (remaining / 1000L));
+        return Texts.lore("inspect.growing",
+                Arg.text("time", TimeFormatter.formatTime((int) (remaining / 1000L))));
     }
 
     private static ItemStack statusItem(HusbandryAnimal animal) {
         boolean hungry = animal.hungrySince() != null;
         boolean dirty = animal.dirtySince() != null;
         if (!hungry && !dirty) {
-            return named(Material.LIME_DYE, "§aHappy", List.of("§7No Hungry or Dirty."));
+            return named(Material.LIME_DYE, Texts.get("inspect.happy"), Texts.lore("inspect.happy-details"));
         }
-        List<String> lore = new ArrayList<>();
+        List<Component> lore = new ArrayList<>();
         if (hungry) {
-            lore.add("§6Hungry");
+            lore.addAll(Texts.lore("inspect.hungry"));
         }
         if (dirty) {
-            lore.add("§eDirty");
+            lore.addAll(Texts.lore("inspect.dirty"));
         }
-        lore.add(decayLine(animal));
-        return named(Material.ROTTEN_FLESH, "§cNeeds care", lore);
+        lore.addAll(decayLine(animal));
+        return named(Material.ROTTEN_FLESH, Texts.get("inspect.needs-care"), lore);
     }
 
-    private static String decayLine(HusbandryAnimal animal) {
+    private static List<Component> decayLine(HusbandryAnimal animal) {
         Long hungry = animal.hungrySince();
         Long dirty = animal.dirtySince();
         long earliest = hungry == null ? dirty : (dirty == null ? hungry : Math.min(hungry, dirty));
@@ -129,28 +132,37 @@ public final class HusbandryInspectGui {
         long now = System.currentTimeMillis();
         if (now < decayStart) {
             double hours = (decayStart - now) / (double) MILLIS_PER_HOUR;
-            return "§eDecay in " + formatHours(hours) + "h";
+            return Texts.lore("inspect.decay-soon", Arg.text("hours", formatHours(hours)));
         }
-        return "§cDecaying (−" + trim(HusbandryConfig.careDownAmount()) + " / "
-                + TimeFormatter.formatTime(HusbandryConfig.careDownIntervalSeconds()) + ")";
+        return Texts.lore("inspect.decaying", Arg.text("amount", trim(HusbandryConfig.careDownAmount())),
+                Arg.text("time", TimeFormatter.formatTime(HusbandryConfig.careDownIntervalSeconds())));
     }
 
     private static ItemStack ownersItem(UUID animalUuid) {
-        List<String> lore = new ArrayList<>();
-        for (HusbandryOwner owner : HusbandryOwnershipService.listOwners(animalUuid)) {
-            String name = HusbandryIdentity.name(owner.ref());
-            lore.add("§7" + owner.role() + ": " + name);
+        List<Component> lore = new ArrayList<>();
+        List<HusbandryOwner> owners = HusbandryOwnershipService.listOwners(animalUuid);
+        // Not read from the lines: a server may have blanked them.
+        boolean owned = !owners.isEmpty();
+        for (HusbandryOwner owner : owners) {
+            lore.addAll(Texts.lore("coowner".equals(owner.role()) ? "inspect.co-owner" : "inspect.owner",
+                    Arg.text("character", HusbandryIdentity.name(owner.ref()))));
         }
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository != null) {
             var asset = repository.property.title(animalUuid).asset();
-            if (asset != null) lore.add(HusbandryMessages.asset(asset, HusbandryGuilds.get(false)));
+            if (asset != null) {
+                owned = true;
+                lore.addAll(HusbandryMessages.asset(asset, HusbandryGuilds.get(false)).itemLines());
+            }
+            if (repository.hasHeldOwner(animalUuid)) {
+                owned = true;
+                lore.addAll(Texts.lore("inspect.held-owner"));
+            }
         }
-        if (repository != null && repository.hasHeldOwner(animalUuid)) lore.add("§7Unresolved owner slot (staff review)");
-        if (lore.isEmpty()) {
-            lore.add("§7None (untamed)");
+        if (!owned) {
+            lore.addAll(Texts.lore("inspect.no-owner"));
         }
-        return named(Material.PLAYER_HEAD, "§eOwners", lore);
+        return named(Material.PLAYER_HEAD, Texts.get("inspect.owners"), lore);
     }
 
     private static String formatHours(double hours) {
@@ -164,15 +176,13 @@ public final class HusbandryInspectGui {
         return String.format("%.1f", value);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
-    private static ItemStack named(Material material, String name, List<String> lore) {
+    private static ItemStack named(Material material, Message name, List<Component> lore) {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(name);
-            if (lore != null && !lore.isEmpty()) {
-                meta.setLore(lore);
+            meta.displayName(name.item());
+            if (!lore.isEmpty()) {
+                meta.lore(lore);
             }
             stack.setItemMeta(meta);
         }

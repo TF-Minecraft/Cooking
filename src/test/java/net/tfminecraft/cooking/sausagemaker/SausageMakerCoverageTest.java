@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.sausagemaker;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import net.tfminecraft.cooking.utils.PlayerActionContext;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -111,7 +112,7 @@ public class SausageMakerCoverageTest {
         handler.onMeatAdd(decor); assertFalse(decor.isCancelled());
         var rejected = station.add("meat_2", new ItemStack(Material.STONE));
         handler.onMeatAdd(rejected); assertTrue(rejected.isCancelled());
-        assertTrue(env.messages.contains("§cOnly meat can go in the sausage maker."));
+        assertTrue(Said.all(env.player).contains("Only meat can go in the sausage maker"));
         var meat = station.add("meat_3", env.stack(env.food("roast", "Pork", 3), Material.PORKCHOP, 1));
         handler.onMeatAdd(meat); assertFalse(meat.isCancelled());
     }
@@ -129,7 +130,7 @@ public class SausageMakerCoverageTest {
         }
         handler.onInteract(station.interact());
         assertEquals(1, hand.getAmount());
-        assertTrue(env.messages.contains("§cThe sausage maker is full."));
+        assertTrue(Said.all(env.player).contains("The sausage maker is full"));
         verify(env.manager, times(3)).markDirty(station.furniture);
     }
 
@@ -159,12 +160,12 @@ public class SausageMakerCoverageTest {
         var wrongFood = station.interact(); handler.onInteract(wrongFood);
         assertTrue(wrongFood.isCancelled()); assertEquals(2, vegetable.getAmount());
         env.hold(new ItemStack(Material.STICK)); handler.onInteract(station.interact());
-        assertTrue(env.messages.contains("§cNeed 3 meats."));
+        assertTrue(Said.all(env.player).contains("You need 3 pieces of meat"));
         fill(); station.place("meat_2", new ItemStack(Material.STONE));
         handler.onInteract(station.interact());
         assertEquals(3, station.active.size());
         fill(); handler.onInteract(station.interact());
-        assertTrue(env.messages.contains("§cHold paper to casing."));
+        assertTrue(Said.all(env.player).contains("Hold paper for the casing"));
         assertEquals(3, station.active.size());
         assertTrue(env.outputs().isEmpty());
     }
@@ -177,10 +178,10 @@ public class SausageMakerCoverageTest {
         ItemStack casing = env.hold(new ItemStack(Material.PAPER, 2));
         assertTrue(CasingPaper.isCasing(casing), casing.toString());
         var crank = station.interact(); handler.onInteract(crank);
-        assertTrue(crank.isCancelled()); assertTrue(SausageMakerAnimation.isAnimating(station.furniture), env.messages.toString());
+        assertTrue(crank.isCancelled()); assertTrue(SausageMakerAnimation.isAnimating(station.furniture), Said.all(env.player).toString());
         assertEquals(2, casing.getAmount()); assertEquals(3, station.active.size());
         var repeat = station.interact(); handler.onInteract(repeat);
-        assertTrue(repeat.isCancelled()); assertTrue(env.messages.contains("§cWait…"));
+        assertTrue(repeat.isCancelled()); assertTrue(Said.all(env.player).contains("The sausage maker is still working"));
         env.server.getScheduler().performTicks(4);
         assertNotEquals(original.getLeftRotation(), parent.getTransformation().getLeftRotation());
         assertEquals(original.getTranslation(), parent.getTransformation().getTranslation());
@@ -258,7 +259,7 @@ public class SausageMakerCoverageTest {
             var pending = station.interact();
             handler.onInteract(pending);
             assertTrue(pending.isCancelled());
-            assertEquals(List.of(PlayerActionContext.NO_CHARACTER_MESSAGE), env.messages);
+            assertEquals(List.of("You need an active character to do that"), Said.all(env.player));
             assertEquals(2, casing.getAmount());
             assertEquals(3, station.active.size());
             assertTrue(env.outputs().isEmpty());
@@ -565,7 +566,6 @@ public class SausageMakerCoverageTest {
         public final FurnitureManager manager = mock(FurnitureManager.class);
         public final ItemAPI api = mock(ItemAPI.class, RETURNS_DEEP_STUBS);
         public final List<ItemStack> dropped = new ArrayList<>();
-        public final List<String> messages = new ArrayList<>();
         public final List<Station> stations = new ArrayList<>();
         public final Map<String, FoodItem> templates = new LinkedHashMap<>();
         public final MockedStatic<ItemBuilder> builder;
@@ -598,7 +598,6 @@ public class SausageMakerCoverageTest {
             when(world.dropItemNaturally(any(Location.class), any(ItemStack.class))).thenAnswer(inv -> {
                 dropped.add(((ItemStack) inv.getArgument(1)).clone()); return mock(Item.class);
             });
-            doAnswer(inv -> { messages.add(inv.getArgument(0)); return null; }).when(player).sendMessage(anyString());
             FurnitureCache.sausageMaker = "sausage_maker"; FurnitureCache.millingStone = "milling_stone";
             ItemCache.sausageMakerDurationTicks = 6; ItemCache.sausageMakerWobbleDegrees = 20; ItemCache.sausageMakerCooldownTicks = 10;
             TrackLoader.oList = new ArrayList<>(); new TrackLoader().load(new File("src/main/resources/tags.yml"));

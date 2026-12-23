@@ -4,6 +4,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.baking.BakingTrayRegistry;
 import net.tfminecraft.cooking.heat.HeatSources;
 import net.tfminecraft.cooking.pizza.PizzaConfig;
@@ -29,6 +30,6 @@ public final class OvenCavityHandler implements Listener {
         }
 
         event.setCancelled(true);
-        event.getPlayer().sendMessage("§cOnly baking trays and pizza peels can go in the oven.");
+        Texts.send(event.getPlayer(), "oven.wrong-piece");
     }
 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
@@ -63,7 +64,7 @@ class CropPlantingTest {
         when(event.getPlayer()).thenReturn(player);
         new CropPlantingListener().onPlant(event);
         verify(event).setCancelled(true);
-        verify(player).sendMessage(CropPlantingListener.DENIAL_MESSAGE);
+        Said.times(1, player, "Crops must be planted outdoors with open sky above them");
     }
 
     @Test

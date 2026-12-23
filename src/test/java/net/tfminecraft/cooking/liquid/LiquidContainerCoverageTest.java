@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -156,8 +157,8 @@ class LiquidContainerCoverageTest {
         assertEquals(Material.BUCKET, env.player.getInventory().getItemInMainHand().getType()); assertEquals(3, barrel.active.size());
         env.hold(new ItemStack(Material.WATER_BUCKET)); click(); assertEquals(6, LiquidContainerState.getBlocks(barrel.furniture));
         env.hold(new ItemStack(Material.WATER_BUCKET)); click(); assertEquals(Material.WATER_BUCKET, env.player.getInventory().getItemInMainHand().getType());
-        assertTrue(env.messages.contains("The container is full."));
-        fill("milk", 2); click(); assertTrue(env.messages.contains("This container already has milk."));
+        assertTrue(Said.all(env.player).contains("The container is full"));
+        fill("milk", 2); click(); assertTrue(Said.all(env.player).contains("This container already has milk"));
         assertEquals(2, LiquidContainerState.getBlocks(barrel.furniture)); verify(env.manager, times(2)).markDirty(barrel.furniture);
     }
 
@@ -182,8 +183,8 @@ class LiquidContainerCoverageTest {
         converter.when(() -> MilkBucketConverter.convertIfNeeded(any(), any())).thenAnswer(inv -> inv.getArgument(1));
         env.hold(milk(2, 0, "Cow")); click(); assertEquals(6, LiquidContainerState.getBlocks(barrel.furniture));
         assertEquals("Goat", LiquidContainerState.getMilkOrigin(barrel.furniture)); assertEquals(4, LiquidContainerState.getMilkQuality(barrel.furniture));
-        env.hold(milk(2, 0, "Cow")); click(); assertTrue(env.messages.contains("The container is full."));
-        fill("water", 1); click(); assertTrue(env.messages.contains("This container already has water."));
+        env.hold(milk(2, 0, "Cow")); click(); assertTrue(Said.all(env.player).contains("The container is full"));
+        fill("water", 1); click(); assertTrue(Said.all(env.player).contains("This container already has water"));
         assertEquals(Material.MILK_BUCKET, env.player.getInventory().getItemInMainHand().getType());
     }
 
@@ -211,7 +212,7 @@ class LiquidContainerCoverageTest {
         for (int slot = 0; slot < 36; slot++) env.player.getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
         held = env.hold(new ItemStack(Material.PAPER, 2)); click();
         assertEquals(2, held.getAmount()); assertEquals(1, LiquidContainerState.getBlocks(barrel.furniture));
-        assertTrue(env.messages.contains("You have no room to carry another cup."));
+        assertTrue(Said.all(env.player).contains("You have no room to carry another cup"));
         env.hold(new ItemStack(Material.PAPER)); click(); assertTrue(LiquidContainerState.isEmpty(barrel.furniture));
     }
 
@@ -227,9 +228,9 @@ class LiquidContainerCoverageTest {
 
     @Test
     void unsupportedInteractionsAndDirectLayerTakingLeaveTheContentsAlone() {
-        click(); assertTrue(env.messages.contains("Hold a bucket or empty cup to use the container."));
-        env.hold(new ItemStack(Material.STICK)); click(); assertTrue(env.messages.contains("Hold a water bucket, milk bucket, or empty cup."));
-        env.hold(new ItemStack(Material.PAPER)); click(); assertTrue(env.messages.contains("The container is empty."));
+        click(); assertTrue(Said.all(env.player).contains("Hold a bucket or empty cup to use the container"));
+        env.hold(new ItemStack(Material.STICK)); click(); assertTrue(Said.all(env.player).contains("Hold a water bucket, milk bucket or empty cup"));
+        env.hold(new ItemStack(Material.PAPER)); click(); assertTrue(Said.all(env.player).contains("The container is empty"));
         Station chair = env.station("chair"); var ignored = chair.interact(); handler.onInteract(ignored); assertFalse(ignored.isCancelled());
         var layer = new FurnitureSlotItemTakeEvent(env.player, barrel.furniture, barrel.define("liquid_1"), waterCup);
         handler.onTake(layer); assertTrue(layer.isCancelled());
