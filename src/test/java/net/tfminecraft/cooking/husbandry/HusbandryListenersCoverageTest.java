@@ -169,6 +169,12 @@ class HusbandryListenersCoverageTest {
         server.getScheduler().performOneTick();
         Said.times(1, player, unowned); Said.times(1, player, claim); assertEquals(2, Said.all(player).size());
 
+        // Llamas need other advice, so they are not silenced by the calves just born.
+        Llama dam = spawn(Llama.class), sire = spawn(Llama.class); record(dam); record(sire); Said.clear();
+        for (int i = 0; i < 2; i++) breeding.onBreed(breed(spawn(Llama.class), dam, sire, player));
+        server.getScheduler().performOneTick();
+        assertEquals(List.of(unowned, "This one has to grow up and be tamed before you can claim it, so stay nearby until then."), Said.all(player));
+
         // A cancelled birth, one without a breeder, a foal the cleanup keeps and a calf claimed at once need no warning.
         HusbandryClaimHint.forget(player.getUniqueId()); Said.clear();
         Cow cancelled = spawn(Cow.class); breeding.onBreed(breed(cancelled, mother, father, player)); cancelled.remove();
@@ -177,10 +183,9 @@ class HusbandryListenersCoverageTest {
         Cow claimed = spawn(Cow.class); breeding.onBreed(breed(claimed, mother, father, player)); own(repository.getAnimal(claimed.getUniqueId()).orElseThrow(), player);
         server.getScheduler().performOneTick(); assertNull(Said.next(player));
 
-        Llama dam = spawn(Llama.class), sire = spawn(Llama.class); record(dam); record(sire);
-        breeding.onBreed(breed(spawn(Llama.class), dam, sire, player)); server.getScheduler().performOneTick();
-        assertEquals(List.of(unowned, "This one has to grow up and be tamed before you can claim it, so stay nearby until then."), Said.all(player));
-        HusbandryClaimHint.forget(player.getUniqueId());
+        // Leaving before the birth must not use up the warning for after the next login.
+        breeding.onBreed(breed(spawn(Cow.class), mother, father, player)); ((org.mockbukkit.mockbukkit.entity.PlayerMock) player).disconnect();
+        server.getScheduler().performOneTick(); assertNull(Said.next(player));
     }
 
     @Test void mountBreedingSchedulesStatsAndIgnoresRemovedOrMissingChildren() throws Exception {

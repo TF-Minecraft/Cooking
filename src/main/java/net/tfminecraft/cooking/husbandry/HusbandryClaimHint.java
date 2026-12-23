@@ -20,6 +20,7 @@ public final class HusbandryClaimHint {
 
     private static final Map<UUID, Long> LAST_SENT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_BIRTH = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_UNTAMED_BIRTH = new ConcurrentHashMap<>();
 
     private HusbandryClaimHint() {}
 
@@ -85,26 +86,27 @@ public final class HusbandryClaimHint {
 
     /**
      * Tells a breeder to claim a newborn the cleanup would remove. Every birth restarts the cooldown, so
-     * breeding a whole herd shows this once.
+     * breeding a whole herd shows this once. Animals that must be tamed first have their own advice and cooldown.
      */
     static void born(Player breeder, Entity child) {
-        if (!needsClaim(child)) {
+        if (!breeder.isOnline() || !needsClaim(child)) {
             return;
         }
+        // A young llama cannot be ridden, and so not tamed, until it has grown up.
+        boolean untamed = child instanceof Tameable tameable && !tameable.isTamed();
         long now = System.currentTimeMillis();
-        Long last = LAST_BIRTH.put(breeder.getUniqueId(), now);
+        Long last = (untamed ? LAST_UNTAMED_BIRTH : LAST_BIRTH).put(breeder.getUniqueId(), now);
         if (last != null && now - last < COOLDOWN_MILLIS) {
             return;
         }
         Texts.send(breeder, "animals.newborn");
-        // A young llama cannot be ridden, and so not tamed, until it has grown up.
-        boolean untamed = child instanceof Tameable tameable && !tameable.isTamed();
         Texts.send(breeder, untamed ? "animals.newborn-untamed" : "animals.newborn-claim");
     }
 
     public static void forget(UUID playerUuid) {
         LAST_SENT.remove(playerUuid);
         LAST_BIRTH.remove(playerUuid);
+        LAST_UNTAMED_BIRTH.remove(playerUuid);
     }
 
     static List<Message> lines(
