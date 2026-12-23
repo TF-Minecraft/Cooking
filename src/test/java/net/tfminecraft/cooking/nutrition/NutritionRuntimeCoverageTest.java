@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.nutrition;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -192,13 +193,13 @@ class NutritionRuntimeCoverageTest {
         assertTrue(DietTierService.seedIfAbsent(player,character)); verify(players).savePlayer(player);
         assertFalse(DietTierService.seedIfAbsent(player,character));
         DietTierService.checkAndNotify(null,character,null); DietTierService.checkAndNotify(player,null,null);
-        DietTierService.checkAndNotify(player,character,null); assertNull(player.nextMessage());
+        DietTierService.checkAndNotify(player,character,null); assertNull(Said.next(player));
         character.setDietScore(0); DietTierService.checkAndNotify(player,character,null);
-        assertTrue(player.nextMessage().contains("Your diet is now")); assertNull(player.nextMessage());
+        assertTrue(Said.next(player).contains("Your diet is now")); assertNull(Said.next(player));
         configure("nutrition.variety.enabled",true);
         character.setDietScore(40); DietTierService.checkAndNotify(player,character,VarietyService.current(player));
-        assertTrue(player.nextMessage().contains("Your diet is now"));
-        assertTrue(player.nextMessage().contains("nutrition penalty")); assertNull(player.nextMessage());
+        assertTrue(Said.next(player).contains("Your diet is now"));
+        assertTrue(Said.next(player).contains("nutrition penalty")); assertNull(Said.next(player));
     }
 
     @Test void attributeBridgeOnlyUpdatesAvailableConfiguredAttributes() {

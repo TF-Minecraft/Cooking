@@ -10,18 +10,17 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import net.kyori.adventure.text.Component;
+import net.tfminecraft.tlibs.feedback.Message;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 class HusbandryRosterTest {
 
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
     @Test
     void emptyRosterTellsTheOwnerHowToClaim() {
         List<String> lines = text(HusbandryRoster.render("Ada", true, List.of(), 15, 1_000L));
         assertEquals(List.of(
-                "Your animals (0/15)",
+                "Your character's animals (0)",
                 "You do not own any animals yet.",
                 "Claim one with a named Ownership Token."), lines);
     }
@@ -38,20 +37,20 @@ class HusbandryRosterTest {
         calf.setMatureAt(5_000L);
         calf.setDirtySince(1L);
 
-        List<Component> lines = HusbandryRoster.render("Ada", true, List.of(
+        List<Message> lines = HusbandryRoster.render("Ada", true, List.of(
                 new HusbandryOwned(woolly, "owner"),
                 new HusbandryOwned(calf, "coowner"),
                 new HusbandryOwned(bess, "owner")), 15, 1_000L);
 
-        assertEquals("Your animals (3/15)", PLAIN.serialize(lines.get(0)));
-        assertEquals("• Bess · Cow · Happy · world 120, 64, -340", PLAIN.serialize(lines.get(1)));
-        assertEquals("• Cow · Co-owner · Growing · Dirty · location not recorded yet", PLAIN.serialize(lines.get(2)));
-        assertEquals("• Woolly · Sheep · Hungry, Dirty · world 118, 65, -338", PLAIN.serialize(lines.get(3)));
+        assertEquals("Your character's animals (3)", lines.get(0).plain());
+        assertEquals("■ Bess · Cow · Happy · world 120, 64, -340", lines.get(1).plain());
+        assertEquals("■ Cow · Co-owner · Growing · Dirty · location not recorded yet", lines.get(2).plain());
+        assertEquals("■ Woolly · Sheep · Hungry, Dirty · world 118, 65, -338", lines.get(3).plain());
 
-        ClickEvent copy = findClick(lines.get(1));
+        ClickEvent copy = findClick(lines.get(1).component());
         assertEquals(ClickEvent.Action.COPY_TO_CLIPBOARD, copy.action());
         assertEquals("world 120, 64, -340", copy.value());
-        assertNull(findClick(lines.get(2)));
+        assertNull(findClick(lines.get(2).component()));
     }
 
     @Test
@@ -69,10 +68,10 @@ class HusbandryRosterTest {
                 uuid -> !uuid.equals(woolly.uuid())));
 
         assertEquals(List.of(
-                "Your animals (3/15)",
-                "• Bess · Cow · Happy · Missing · last seen TFMC_Map 4369, 167, 1950",
-                "• Ham · Pig · Happy · Missing",
-                "• Woolly · Sheep · Happy · TFMC_Map 10, 64, 10"), lines);
+                "Your character's animals (3)",
+                "■ Bess · Cow · Happy · Missing · last seen TFMC_Map 4369, 167, 1950",
+                "■ Ham · Pig · Happy · Missing",
+                "■ Woolly · Sheep · Happy · TFMC_Map 10, 64, 10"), lines);
     }
 
     @Test
@@ -83,8 +82,8 @@ class HusbandryRosterTest {
                 "Ada does not own any animals."), lines);
     }
 
-    private static List<String> text(List<Component> lines) {
-        return lines.stream().map(PLAIN::serialize).toList();
+    private static List<String> text(List<Message> lines) {
+        return lines.stream().map(Message::plain).toList();
     }
 
     private static ClickEvent findClick(Component component) {

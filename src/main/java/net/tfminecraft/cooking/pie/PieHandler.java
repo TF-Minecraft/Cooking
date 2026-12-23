@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.pie;
 
+import net.tfminecraft.cooking.Texts;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,18 +62,18 @@ public final class PieHandler implements Listener {
         event.setCancelled(true);
         SandwichLayer layer = PieConfig.layerFor(food);
         if (f.isAttached()) {
-            p.sendMessage("§7Take the tin out of the oven first.");
+            Texts.send(p, "pie.in-oven");
         } else if (crust == null) {
             if (PieConfig.isCrust(layer)) line(p, f, hand);
-            else p.sendMessage("§7Line the tin with a piece of dough first.");
+            else Texts.send(p, "pie.needs-dough");
         } else if (baked > PieTin.RAW) {
-            p.sendMessage("§7This pie is baked; take it out with an empty hand.");
+            Texts.send(p, "pie.baked");
         } else if (layer == null) {
-            p.sendMessage("§7That doesn't go in a pie.");
+            Texts.send(p, "pie.wrong-item");
         } else if (PieConfig.isCrust(layer)) {
-            p.sendMessage("§7There's already dough in this tin.");
+            Texts.send(p, "pie.has-dough");
         } else if (fillings.size() >= PieConfig.maxFillings()) {
-            p.sendMessage("§7The pie is full; bake it in the oven.");
+            Texts.send(p, "pie.full");
         } else {
             fill(p, f, hand, fillings);
         }
@@ -137,7 +138,7 @@ public final class PieHandler implements Listener {
     private static void takePie(Player p, Furniture f, PlacedSlot crust, List<ItemStack> fillings, int baked) {
         ItemStack pie = PieItems.build(p, crust.getCurrentItem(), fillings, baked);
         if (pie == null) {
-            p.sendMessage("§cThis pie can't be made right now.");
+            Texts.send(p, "pie.not-created");
             return;
         }
         clear(f, crust);

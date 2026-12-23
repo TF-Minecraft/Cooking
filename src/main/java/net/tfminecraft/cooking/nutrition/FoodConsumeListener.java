@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.Cooking;
 import net.tfminecraft.cooking.cache.ItemCache;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -34,7 +35,7 @@ public final class FoodConsumeListener implements Listener {
 
         if (!food.isEdible()) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cThis needs to be prepared before you can eat it.");
+            Texts.send(event.getPlayer(), "eating.not-prepared");
             return;
         }
 

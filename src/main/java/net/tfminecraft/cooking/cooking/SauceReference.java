@@ -2,6 +2,7 @@ package net.tfminecraft.cooking.cooking;
 
 
 
+import net.tfminecraft.tlibs.feedback.Arg;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
@@ -234,7 +236,7 @@ public class SauceReference extends CookingReference {
 
         // Raw flour doesn't thicken a sauce; a roux does.
         if (ItemCache.isFlour(i) && player != null) {
-            player.sendMessage("§7Cook the flour in a buttered frying pan first: a roux thickens the sauce.");
+            Texts.send(player, "saucepan.needs-roux");
         }
         return false;
 
@@ -327,7 +329,7 @@ public class SauceReference extends CookingReference {
 
         ItemStack output = ItemBuilder.buildSingleWithQuality(sauce, ladle, quality);
         if (output == null) {
-            p.sendMessage("§cThis sauce cannot be served right now.");
+            Texts.send(p, "saucepan.not-served");
             return;
         }
 
@@ -403,7 +405,7 @@ public class SauceReference extends CookingReference {
         }
         if (!secondaries.containsKey("liquid") && isWrongSaucepanWater(item)) {
 
-            p.sendMessage("Use a cup of water to fill the saucepan.");
+            Texts.send(p, "saucepan.needs-cup");
 
             return;
 
@@ -481,7 +483,7 @@ public class SauceReference extends CookingReference {
     /** A finished alcoholic brew replaces the water or milk, so both add-in slots stay free. */
     private void pourBrew(Player p, BrewLiquid poured) {
         if (!poured.alcoholic()) {
-            p.sendMessage("§cOnly alcoholic brews can go in the saucepan.");
+            Texts.send(p, "saucepan.wrong-brew");
             return;
         }
         if (f.getType() == null || f.getType().getSlot("liquid") == null) return;
@@ -622,20 +624,20 @@ public class SauceReference extends CookingReference {
      */
     private void bottle(Player p, ItemStack held) {
         if (!secondaries.containsKey("liquid")) {
-            p.sendMessage("§7The saucepan is empty.");
+            Texts.send(p, "saucepan.empty");
             return;
         }
         BottleRecipe recipe = matchingBottle();
         if (recipe == null) {
-            p.sendMessage("§7Nothing in this saucepan goes in a bottle. Use a ladle for sauce.");
+            Texts.send(p, "saucepan.not-for-bottles");
             return;
         }
         if (!recipe.takesContainer(held)) {
-            p.sendMessage("§7Take this out with " + recipe.getContainerName() + ".");
+            Texts.send(p, "saucepan.wrong-container", Arg.text("container", recipe.getContainerName()));
             return;
         }
         if (boiled < recipe.getBoilSeconds()) {
-            p.sendMessage("§7It needs to boil a while longer (" + (recipe.getBoilSeconds() - boiled) + "s).");
+            Texts.send(p, "saucepan.still-boiling", Arg.text("seconds", recipe.getBoilSeconds() - boiled));
             return;
         }
         FoodParser.Result parsed = FoodParser.parse(recipe.getOutput());
@@ -651,7 +653,7 @@ public class SauceReference extends CookingReference {
             output = ItemBuilder.buildSingleWithQuality(parsed.template, null, composed.getFinalQuality());
         }
         if (output == null) {
-            p.sendMessage("§cThis can't be bottled right now.");
+            Texts.send(p, "saucepan.not-bottled");
             return;
         }
         HeldStack.useOneIntoHand(p, output);

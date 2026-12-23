@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.tfminecraft.cooking.Cooking;
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.baking.*;
 import net.tfminecraft.cooking.cache.FurnitureCache;
 import net.tfminecraft.cooking.heat.HeatSources;
@@ -90,25 +92,37 @@ class CommandManagerCoverageTest {
 
     @Test void helpUnknownCommandsAndConsoleOnlyPathsExplainWhatToDo() {
         run();
-        assertTrue(messages().contains("§e/cooking reload"));
+        assertTrue(messages().contains("/cooking reload"));
         run("unknown");
         assertTrue(messages().stream().anyMatch(s -> s.contains("Contexts:")));
         CommandSender console = mock(CommandSender.class);
         run(console, "heat");
-        verify(console).sendMessage("§cOnly players can use this command.");
+        Said.times(1, console, "Only players can use this command.");
     }
 
     @Test void reloadReportsUnavailablePluginOrReloadedModelCounts() {
         Cooking.plugin = null;
         run("reload");
-        assertEquals(List.of("§cPlugin not ready."), messages());
+        assertEquals(List.of("Plugin not ready."), messages());
         Cooking.plugin = plugin;
         staticMock(ModelLoader.class).when(ModelLoader::get).thenReturn(List.of(mock(FoodModel.class)));
         List<FoodItem> foods = List.of(food("carrot"), food("beef"));
         staticMock(FoodLoader.class).when(FoodLoader::get).thenReturn(foods);
         run("RELOAD");
         verify(plugin).reloadAll();
-        assertEquals(List.of("§aCooking reloaded (1 models, 2 food types)."), messages());
+        assertEquals(List.of("Reloaded 1 models and 2 food types."), messages());
+    }
+
+    @Test void reloadListsTheMistakesInTheTextFile() {
+        Cooking.plugin = plugin;
+        var texts = mockStatic(Texts.class, CALLS_REAL_METHODS);
+        statics.add(texts);
+        texts.when(Texts::problems).thenReturn(List.of("crops.needs-sky: unknown type"));
+        run("reload");
+        List<String> said = messages();
+        assertEquals(3, said.size(), said::toString);
+        assertTrue(said.get(1).contains("1"), said::toString);
+        assertTrue(said.get(2).contains("crops.needs-sky: unknown type"), said::toString);
     }
 
     @Test void completionsRespectPermissionAndFilterCommandsPlayersAndSpecies() {
@@ -196,14 +210,14 @@ class CommandManagerCoverageTest {
         run("food");
         assertTrue(messages().getFirst().contains("Usage:"));
         run("food", "offline", "2");
-        assertEquals(List.of("§cThat player is not online."), messages());
+        assertEquals(List.of("That player is not online."), messages());
         run("food", "Admin", "2");
-        assertEquals(List.of("§cThat player has no active character."), messages());
+        assertEquals(List.of("That player has no active character."), messages());
         RPCharacter character = mock(RPCharacter.class);
         ready(player, character);
         characters.when(() -> RPCharacters.getActiveCharacter(player)).thenReturn(character);
         run("food", "Admin", "NaN");
-        assertEquals(List.of("§cFood must be a whole number."), messages());
+        assertEquals(List.of("Food must be a whole number."), messages());
         for (String value : List.of("-1", Integer.toString(NutritionConfig.maxFood() + 1))) {
             run("food", "Admin", value);
             assertTrue(messages().getFirst().contains("Food must be between"));
@@ -231,12 +245,12 @@ class CommandManagerCoverageTest {
         assertEquals(100, food.get());
         verify(manager).savePlayer(target);
         display.verify(() -> NutritionDisplayService.sync(argThat(context -> context.character() == character && context.player() == target), eq("admin")));
-        assertEquals(List.of("§aSet Target's food from 80 to 100."), messages());
-        assertEquals("§eYour food was set to 100 by Admin.", target.nextMessage());
+        assertEquals(List.of("Set Target's food from 80 to 100."), messages());
+        assertEquals("Your food was set to 100 by Admin.", Said.next(target));
         run(target, "food", "Target", "0");
         assertEquals(0, food.get());
-        assertEquals("§aSet Target's food from 100 to 0.", target.nextMessage());
-        assertNull(target.nextMessage());
+        assertEquals("Set Target's food from 100 to 0.", Said.next(target));
+        assertNull(Said.next(target));
     }
 
     @Test void foodCommandStopsAfterSaveOrDisplaySwitchesTheTargetSession() {
@@ -253,18 +267,18 @@ class CommandManagerCoverageTest {
         }).when(manager).savePlayer(player);
         run("food", "Admin", "100");
         assertEquals(100, character.getFoodValue());
-        assertEquals(List.of("§cCould not confirm Admin's food was saved: they switched character."), messages());
+        assertEquals(List.of("Could not confirm Admin's food was saved: they switched character."), messages());
         display.verify(() -> NutritionDisplayService.sync(any(net.tfminecraft.cooking.nutrition.NutritionContext.class), anyString()), never());
         doNothing().when(manager).savePlayer(player);
         display.when(() -> NutritionDisplayService.sync(any(net.tfminecraft.cooking.nutrition.NutritionContext.class), eq("admin")))
             .thenAnswer(call -> { identities.set(player, null); return null; });
         run("food", "Admin", "120");
         assertEquals(120, character.getFoodValue());
-        assertEquals(List.of("§cAdmin's food was saved, but they switched character before their hunger bar updated."),
+        assertEquals(List.of("Admin's food was saved, but they switched character before their hunger bar updated."),
                 messages());
         run("food", "Admin", "130");
         assertEquals(120, character.getFoodValue());
-        assertEquals(List.of("§cThat player has no active character."), messages());
+        assertEquals(List.of("That player has no active character."), messages());
     }
 
     private void ready(PlayerMock owner, RPCharacter character) {
@@ -279,7 +293,7 @@ class CommandManagerCoverageTest {
     @Test void husbandryRejectsUnauthorizedSendersAndMalformedSpawnArguments() {
         player.setOp(false);
         run("husbandry");
-        assertEquals(List.of("§cNo permission."), messages());
+        assertEquals(List.of("You don't have permission to do that."), messages());
         player.setOp(true);
         run("husbandry");
         assertEquals(2, messages().size());
@@ -288,28 +302,28 @@ class CommandManagerCoverageTest {
         CommandSender console = mock(CommandSender.class);
         when(console.hasPermission("cooking.admin")).thenReturn(true);
         run(console, "husbandry", "spawn", "cow");
-        verify(console).sendMessage("§cOnly players can spawn animals.");
+        Said.times(1, console, "Only players can spawn animals.");
         run("husbandry", "spawn");
         assertTrue(messages().getFirst().contains("Usage:"));
         run("husbandry", "spawn", "not-an-entity");
-        assertEquals(List.of("§cUnknown entity type."), messages());
+        assertEquals(List.of("Unknown entity type."), messages());
         MockedStatic<HusbandryConfig> config = staticMock(HusbandryConfig.class);
         run("husbandry", "spawn", "COW");
-        assertEquals(List.of("§cThat type is not a husbandry species."), messages());
+        assertEquals(List.of("That type is not a husbandry species."), messages());
         config.when(() -> HusbandryConfig.species(EntityType.COW)).thenReturn(mock(HusbandrySpecies.class));
         run("husbandry", "spawn", "cow", "bad");
-        assertEquals(List.of("§cGenetics must be a number."), messages());
+        assertEquals(List.of("Genetics must be a number."), messages());
         run("husbandry", "spawn", "cow", "2", "bad");
-        assertEquals(List.of("§cCare must be a number."), messages());
+        assertEquals(List.of("Care must be a number."), messages());
     }
 
     @Test void husbandryCommandsExplainWhenAnotherPluginRunsLivestock() {
         when(plugin.isHusbandryEnabled()).thenReturn(false);
         MockedStatic<HusbandrySpawner> spawner = staticMock(HusbandrySpawner.class);
         run("husbandry", "spawn", "cow");
-        assertEquals(List.of("§cHusbandry is disabled in husbandry.yml."), messages());
+        assertEquals(List.of("Husbandry is disabled in husbandry.yml."), messages());
         run("husbandry", "save");
-        assertEquals(List.of("§cHusbandry is disabled in husbandry.yml."), messages());
+        assertEquals(List.of("Husbandry is disabled in husbandry.yml."), messages());
         spawner.verifyNoInteractions();
         verify(plugin, never()).getHusbandryRepository();
     }
@@ -323,34 +337,34 @@ class CommandManagerCoverageTest {
         MockedStatic<HusbandrySpawner> spawner = staticMock(HusbandrySpawner.class);
         run("husbandry", "spawn", "cow");
         spawner.verify(() -> HusbandrySpawner.spawn(player, EntityType.COW, 20, 0));
-        assertEquals(List.of("§cFailed to spawn animal."), messages());
+        assertEquals(List.of("Failed to spawn animal."), messages());
         LivingEntity cow = mock(LivingEntity.class);
         when(cow.getName()).thenReturn("Bess");
         spawner.when(() -> HusbandrySpawner.spawn(player, EntityType.COW, 2000, -2)).thenReturn(cow);
         run("husbandry", "spawn", "cow", "2000", "-2");
-        assertEquals(List.of("§aSpawned Bess genetics 1000 care 0."), messages());
+        assertEquals(List.of("Spawned Bess genetics 1000 care 0."), messages());
     }
 
     @Test void husbandrySaveRequiresRepositoryAndFlushesOnlyLoadedAnimals() {
         Cooking.plugin = null;
         run("husbandry", "save");
-        assertEquals(List.of("§cHusbandry database is not open."), messages());
+        assertEquals(List.of("Husbandry database is not open."), messages());
         Cooking.plugin = plugin;
         run("husbandry", "save");
-        assertEquals(List.of("§cHusbandry database is not open."), messages());
+        assertEquals(List.of("Husbandry database is not open."), messages());
         HusbandryRepository repository = mock(HusbandryRepository.class);
         when(plugin.getHusbandryRepository()).thenReturn(repository);
         MockedStatic<HusbandryEntities> entities = staticMock(HusbandryEntities.class);
         entities.when(HusbandryEntities::snapshotLoaded).thenReturn(List.of());
         run("husbandry", "save");
         verify(repository, never()).upsertAnimals(anyCollection());
-        assertEquals(List.of("§aSaved 0 loaded animals."), messages());
+        assertEquals(List.of("Saved 0 loaded animals."), messages());
         List<HusbandryAnimal> loaded = List.of(mock(HusbandryAnimal.class));
         entities.when(HusbandryEntities::snapshotLoaded).thenReturn(loaded);
         run("husbandry", "save");
         verify(repository).upsertAnimals(loaded);
         verify(repository, times(2)).checkpointWal(false);
-        assertEquals(List.of("§aSaved 1 loaded animals."), messages());
+        assertEquals(List.of("Saved 1 loaded animals."), messages());
     }
 
     @Test void buildingItemsPreservesTheCompleteArgumentString() {
@@ -360,12 +374,12 @@ class CommandManagerCoverageTest {
         builder.verifyNoInteractions();
         run("builditem", "carrot", "quality=3");
         builder.verify(() -> ItemBuilder.buildFromString(player, "carrot quality=3", null));
-        assertEquals(List.of("§aGenerated item(s) from string!"), messages());
+        assertEquals(List.of("Generated item(s) from string!"), messages());
 
         PlayerMock target = server.addPlayer("Target");
         run("builditem", "Target", "carrot", "quality=3");
         builder.verify(() -> ItemBuilder.buildFromString(target, "carrot quality=3", null));
-        assertEquals(List.of("§aGenerated item(s) from string for Target!"), messages());
+        assertEquals(List.of("Generated item(s) from string for Target!"), messages());
         run("builditem", "Target");
         builder.verify(() -> ItemBuilder.buildFromString(player, "Target", null));
         messages();
@@ -376,10 +390,10 @@ class CommandManagerCoverageTest {
         CommandSender console = mock(CommandSender.class);
         run(console, "builditem", "Admin", "fruit(type=fruit_2;origin=Melon", "Slice)");
         builder.verify(() -> ItemBuilder.buildFromString(player, "fruit(type=fruit_2;origin=Melon Slice)", null));
-        verify(console).sendMessage("§aGenerated item(s) from string for Admin!");
+        Said.times(1, console, "Generated item(s) from string for Admin!");
         run(console, "builditem", "carrot");
         run(console, "builditem", "Nobody", "carrot");
-        verify(console, times(2)).sendMessage("§cUsage: cooking builditem <player> <itemString> (the player must be online)");
+        Said.times(2, console, "Usage: cooking builditem <player> <itemString> (the player must be online)");
         run("builditem", "Admin");
         builder.verify(() -> ItemBuilder.buildFromString(player, "Admin", null));
         builder.verifyNoMoreInteractions();
@@ -391,19 +405,19 @@ class CommandManagerCoverageTest {
         run("nametest");
         assertTrue(messages().getFirst().contains("Usage:"));
         run("nametest", "missing");
-        assertEquals(List.of("§cFailed to parse food string."), messages());
+        assertEquals(List.of("Failed to parse food string."), messages());
         parser.when(() -> FoodParser.parse("empty")).thenReturn(new FoodParser.Result());
         run("nametest", "empty");
-        assertEquals(List.of("§cFailed to parse food string."), messages());
+        assertEquals(List.of("Failed to parse food string."), messages());
         FoodItem food = food("soup");
         parser.when(() -> FoodParser.parse("soup origin=Carrot")).thenReturn(parsed(food));
         names.when(() -> NameComposer.compose(food, Map.of("colour", "#aabbcc"))).thenReturn("Carrot Soup");
         run("nametest", "soup", "origin=Carrot", "#aabbcc");
-        assertEquals(List.of("§aComposed name: §fCarrot Soup"), messages());
+        assertEquals(List.of("Composed name: Carrot Soup"), messages());
         parser.when(() -> FoodParser.parse("soup")).thenReturn(parsed(food));
         names.when(() -> NameComposer.compose(food, Map.of())).thenReturn("Soup");
         run("nametest", "soup");
-        assertEquals(List.of("§aComposed name: §fSoup"), messages());
+        assertEquals(List.of("Composed name: Soup"), messages());
     }
 
     @Test void qualityTestsValidateInputsAndInvokeTheRequestedResolver() {
@@ -411,28 +425,28 @@ class CommandManagerCoverageTest {
         run("qualitytest");
         assertEquals(2, messages().size());
         run("qualitytest", "pickup", "missing");
-        assertEquals(List.of("§cFailed to parse food string."), messages());
+        assertEquals(List.of("Failed to parse food string."), messages());
         parser.when(() -> FoodParser.parse("empty")).thenReturn(new FoodParser.Result());
         run("qualitytest", "pickup", "empty");
-        assertEquals(List.of("§cFailed to parse food string."), messages());
+        assertEquals(List.of("Failed to parse food string."), messages());
         FoodItem food = food("carrot");
         parser.when(() -> FoodParser.parse("carrot extra")).thenReturn(parsed(food));
         parser.when(() -> FoodParser.parse("carrot")).thenReturn(parsed(food));
         MockedStatic<OriginQualityResolver> origins = staticMock(OriginQualityResolver.class);
         origins.when(() -> OriginQualityResolver.resolve(player, food)).thenReturn(4);
         run("qualitytest", "pickup", "carrot", "extra");
-        assertEquals(List.of("§aPickup quality: §f4"), messages());
+        assertEquals(List.of("Pickup quality: 4"), messages());
         MockedStatic<CompositionQualityResolver> compositions = staticMock(CompositionQualityResolver.class);
         compositions.when(() -> CompositionQualityResolver.resolve(player, List.of(food), CompositionContext.CHURN)).thenReturn(3);
         compositions.when(() -> CompositionQualityResolver.resolve(player, List.of(food), CompositionContext.CUTTING_BOARD)).thenReturn(2);
         run("qualitytest", "compose", "carrot", "churn");
-        assertEquals(List.of("§aComposition quality (CHURN): §f3"), messages());
+        assertEquals(List.of("Composition quality (CHURN): 3"), messages());
         run("qualitytest", "compose", "carrot", "extra");
         compositions.verify(() -> CompositionQualityResolver.resolve(player, List.of(food), CompositionContext.CUTTING_BOARD));
         messages();
         run("qualitytest", "compose", "carrot");
         compositions.verify(() -> CompositionQualityResolver.resolve(player, List.of(food), CompositionContext.CUTTING_BOARD), times(2));
-        assertEquals(List.of("§aComposition quality (CUTTING_BOARD): §f2"), messages());
+        assertEquals(List.of("Composition quality (CUTTING_BOARD): 2"), messages());
         run("qualitytest", "unknown", "carrot");
         assertTrue(messages().getFirst().contains("Usage:"));
     }
@@ -459,10 +473,10 @@ class CommandManagerCoverageTest {
         run("qualitytest", "compose2", "|");
         assertTrue(messages().getFirst().contains("Usage:"));
         run("qualitytest", "compose2", "missing");
-        assertEquals(List.of("§cFailed to parse food string: missing"), messages());
+        assertEquals(List.of("Failed to parse food string: missing"), messages());
         parser.when(() -> FoodParser.parse("empty")).thenReturn(new FoodParser.Result());
         run("qualitytest", "compose2", "empty");
-        assertEquals(List.of("§cFailed to parse food string: empty"), messages());
+        assertEquals(List.of("Failed to parse food string: empty"), messages());
     }
 
     @Test void multiFoodCompositionDisplaysRolesLineageAndFreshness() {
@@ -480,16 +494,16 @@ class CommandManagerCoverageTest {
         compositions.when(() -> CompositionQualityResolver.compose(player, List.of(carrot, beef, salt), CompositionContext.BAKING)).thenReturn(result);
         run("qualitytest", "compose2", "carrot|", "|beef|salt", "baking");
         List<String> output = messages();
-        assertTrue(output.contains("§7Baseline: §f3 §7→ Final: §f4"));
-        assertTrue(output.contains("§7Mains (2): §fcarrot(q=3, cat=ingredient), beef(q=3, cat=ingredient)"));
-        assertTrue(output.contains("§7Neutral (0): §f-"));
-        assertTrue(output.contains("§7Lineage mains: §fCarrot, Beef"));
+        assertTrue(output.contains("Baseline → Final: 3 → 4"));
+        assertTrue(output.contains("Mains (2): carrot(q=3, cat=ingredient), beef(q=3, cat=ingredient)"));
+        assertTrue(output.contains("Neutral (0): -"));
+        assertTrue(output.contains("Lineage mains: Carrot, Beef"));
         assertTrue(output.stream().anyMatch(s -> s.contains("freshness=8") && s.contains("cooked=2")));
         parser.when(() -> FoodParser.parse("carrot suffix")).thenReturn(parsed(carrot));
         compositions.when(() -> CompositionQualityResolver.compose(player, List.of(carrot), CompositionContext.CUTTING_BOARD))
                 .thenReturn(new CompositionResult(2, 2, Map.of(), List.of(carrot), List.of(), List.of(), IngredientLineage.empty()));
         run("qualitytest", "compose2", "carrot", "suffix");
-        assertTrue(messages().contains("§7Lineage mains: §f-"));
+        assertTrue(messages().contains("Lineage mains: -"));
     }
 
     @Test void previewValidatesTargetArgumentsAndNearbyBowl() {
@@ -537,7 +551,7 @@ class CommandManagerCoverageTest {
         Furniture near = furniture("near", 1);
         MockedStatic<HeatSources> heat = staticMock(HeatSources.class);
         assertDoesNotThrow(() -> run("heat"));
-        assertTrue(messages().contains("§7Furniture: §fnear"));
+        assertTrue(messages().contains("Furniture: near"));
         MockedStatic<FurnitureCache> cache = staticMock(FurnitureCache.class);
         cache.when(() -> FurnitureCache.isMixingBowl(other)).thenReturn(true);
         cache.when(() -> FurnitureCache.isMixingBowl(near)).thenReturn(true);
@@ -561,11 +575,11 @@ class CommandManagerCoverageTest {
         heat.when(() -> HeatSources.findSource(stove)).thenReturn(Optional.empty());
         run("heat");
         List<String> output = messages();
-        assertTrue(output.contains("§7hasHeat: §ftrue"));
-        assertTrue(output.contains("§7findSource: §fnone"));
+        assertTrue(output.contains("hasHeat: true"));
+        assertTrue(output.contains("findSource: none"));
         heat.when(() -> HeatSources.findSource(stove)).thenReturn(Optional.of(far));
         run("heat");
-        assertTrue(messages().stream().anyMatch(s -> s.contains("findSource: §ffar (")));
+        assertTrue(messages().stream().anyMatch(s -> s.contains("findSource: far (")));
     }
 
     @Test void heatReportsNestedBakeTimersAndSkipsEmptyOrNonFoodSlots() {
@@ -602,11 +616,11 @@ class CommandManagerCoverageTest {
         state.when(() -> BakingTrayState.getSlotElapsed(tray, "raw")).thenReturn(20);
         run("heat");
         List<String> output = messages();
-        assertTrue(output.contains("§7recipe: §fbread"));
-        assertTrue(output.contains("§7cook-seconds: §f60"));
-        assertTrue(output.contains("§7burn-seconds: §f120"));
-        assertTrue(output.contains("§7raw: §felapsed=20 cooked=-1"));
-        assertTrue(output.contains("§7cooked: §felapsed=0 cooked=2"));
+        assertTrue(output.contains("recipe: bread"));
+        assertTrue(output.contains("cook-seconds: 60"));
+        assertTrue(output.contains("burn-seconds: 120"));
+        assertTrue(output.contains("raw: elapsed=20 cooked=-1"));
+        assertTrue(output.contains("cooked: elapsed=0 cooked=2"));
     }
 
     private void place(Furniture tray, String id, ItemStack item) {
@@ -643,7 +657,7 @@ class CommandManagerCoverageTest {
     private List<String> tabs(String... args) { return commands.onTabComplete(player, command, "cooking", args); }
     private List<String> messages() {
         List<String> out = new ArrayList<>(); String value;
-        while ((value = player.nextMessage()) != null) out.add(value);
+        while ((value = Said.next(player)) != null) out.add(value);
         return out;
     }
 }

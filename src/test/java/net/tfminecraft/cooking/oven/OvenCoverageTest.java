@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -120,7 +121,7 @@ class OvenCoverageTest {
             var add = oven.interact(); handler.onInteract(add); assertTrue(add.isCancelled());
             assertEquals(n, OvenState.getWoodCount(oven.furniture)); assertEquals(7 - n, wood.getAmount());
         }
-        handler.onInteract(oven.interact()); assertEquals(1, wood.getAmount()); assertTrue(env.messages.contains("§cThe oven is full of wood."));
+        handler.onInteract(oven.interact()); assertEquals(1, wood.getAmount()); assertTrue(Said.all(env.player).contains("The oven is full of wood"));
         env.hold(null); var occupied = oven.interact(); handler.onInteract(occupied); assertTrue(occupied.isCancelled());
         ItemStack flint = env.hold(new ItemStack(Material.FLINT_AND_STEEL));
         handler.onInteract(oven.interact()); assertTrue(OvenState.isLit(oven.furniture)); assertTrue(oven.active.containsKey("fire"));
@@ -134,7 +135,7 @@ class OvenCoverageTest {
     void emptyOvensCannotBeLitAndAnIgniterBreaksAtItsMaximumDamage() {
         ItemStack flint = env.hold(new ItemStack(Material.FLINT_AND_STEEL));
         handler.onInteract(oven.interact()); assertFalse(OvenState.isLit(oven.furniture));
-        assertTrue(env.messages.contains("§cAdd wood before lighting the oven.")); assertEquals(0, ((Damageable) flint.getItemMeta()).getDamage());
+        assertTrue(Said.all(env.player).contains("Add wood before lighting the oven")); assertEquals(0, ((Damageable) flint.getItemMeta()).getDamage());
         OvenState.setStage(oven.furniture, OvenSlots.WOOD_1, OvenSlots.WoodStage.FRESH);
         Damageable meta = (Damageable) flint.getItemMeta(); meta.setDamage(Material.FLINT_AND_STEEL.getMaxDurability() - 1); flint.setItemMeta(meta);
         handler.onInteract(oven.interact()); assertTrue(OvenState.isLit(oven.furniture)); assertTrue(env.player.getInventory().getItemInMainHand().getType().isAir());
@@ -250,7 +251,7 @@ class OvenCoverageTest {
         handler.onFurnitureAdd(allowed); assertFalse(allowed.isCancelled());
         var empty = new FurnitureSlotFurnitureAddEvent(env.player, cavity.furniture, slot, null); handler.onFurnitureAdd(empty); assertFalse(empty.isCancelled());
         var wrong = new FurnitureSlotFurnitureAddEvent(env.player, cavity.furniture, slot, oven.furniture); handler.onFurnitureAdd(wrong); assertTrue(wrong.isCancelled());
-        assertTrue(env.messages.contains("§cOnly baking trays, pie tins and pizza peels can go in the oven."));
+        assertTrue(Said.all(env.player).contains("Only baking trays, pie tins and pizza peels can go in the oven"));
         var other = new FurnitureSlotFurnitureAddEvent(env.player, oven.furniture, slot, bakery.tray.furniture); handler.onFurnitureAdd(other); assertFalse(other.isCancelled());
         when(slot.getSlotType()).thenReturn(SlotType.ITEM);
         var itemSlot = new FurnitureSlotFurnitureAddEvent(env.player, cavity.furniture, slot, oven.furniture); handler.onFurnitureAdd(itemSlot); assertFalse(itemSlot.isCancelled());
@@ -295,7 +296,7 @@ class OvenCoverageTest {
             tin.place("pie", env.stack(bakery.food("dough", null), Material.WHEAT, 1));
             var dough = new FurnitureSlotFurnitureAddEvent(env.player, cavity.furniture, slot, tin.furniture);
             new OvenCavityHandler().onFurnitureAdd(dough); assertTrue(dough.isCancelled());
-            assertTrue(env.messages.contains("§cFill the pie before baking it."));
+            assertTrue(Said.all(env.player).contains("Fill the pie before baking it"));
 
             tin.variables.put("pie.fillings", "apple");
             var filled = new FurnitureSlotFurnitureAddEvent(env.player, cavity.furniture, slot, tin.furniture);

@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.glaze;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -131,7 +132,7 @@ class GlazeCoverageTest {
         verify(env.world).playSound(any(Location.class), eq(Sound.BLOCK_HONEY_BLOCK_PLACE), anyFloat(), anyFloat());
 
         click(hook, hand());
-        assertEquals("§cThat roast is already glazed.", env.messages.getLast());
+        assertEquals("That roast is already glazed", Said.all(env.player).getLast());
         assertEquals(1, hand().getAmount(), "nothing used");
     }
 
@@ -147,20 +148,20 @@ class GlazeCoverageTest {
 
     @Test void honeyIsRefusedWithNoRoast_aSausageChain_aRottenRoast_orAGlazeWithoutItsTrack() throws Exception {
         click(hook, honey(1));
-        assertEquals("§cThere's no roast here to glaze.", env.messages.getLast());
+        assertEquals("There's no roast here to glaze", Said.all(env.player).getLast());
         hook.place("content", null);
         click(hook, honey(1));
-        assertEquals("§cThere's no roast here to glaze.", env.messages.getLast());
+        assertEquals("There's no roast here to glaze", Said.all(env.player).getLast());
 
         onHook(hook, env.food("sausage_chain", "Pork", 3));
         click(hook, honey(1));
-        assertEquals("§cOnly roasts can be glazed.", env.messages.getLast());
+        assertEquals("Only roasts can be glazed", Said.all(env.player).getLast());
 
         FoodItem rotten = roast();
         track(rotten, "freshness", 200000);
         onHook(hook, rotten);
         click(hook, honey(1));
-        assertEquals("§cThat roast has gone off.", env.messages.getLast());
+        assertEquals("That roast has gone off", Said.all(env.player).getLast());
         assertEquals(1, hand().getAmount(), "the honey is kept");
 
         Path file = dir.resolve("glazes.yml");
@@ -168,7 +169,7 @@ class GlazeCoverageTest {
         new GlazeConfig().load(file.toFile());
         onHook(hook, roast());
         click(hook, honey(1));
-        assertEquals("§cThat glaze's track 'nope' isn't in tags.yml.", env.messages.getLast());
+        assertEquals("This glaze is not configured correctly: its track nope isn't in tags.yml.", Said.all(env.player).getLast());
         assertEquals(1, hand().getAmount());
     }
 
@@ -202,7 +203,7 @@ class GlazeCoverageTest {
         assertFalse(click(hook, env.stack(salt, Material.SUGAR, 1)).isCancelled());
         assertFalse(click(hook, new ItemStack(Material.STONE)).isCancelled());
         assertNull(content(hook).getTagTrack("honey_glazed"));
-        assertTrue(env.messages.isEmpty());
+        assertTrue(Said.all(env.player).isEmpty());
     }
 
     @Test void carvingPassesTheGlazeOnToEveryCut() {

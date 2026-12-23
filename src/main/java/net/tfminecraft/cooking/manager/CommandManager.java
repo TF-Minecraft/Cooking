@@ -19,6 +19,8 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.rpcharacters.objects.RPCharacter;
 import net.tfminecraft.cooking.nutrition.NutritionContext;
@@ -78,7 +80,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
         }
 
         if (!(sender instanceof Player)) {
-            sender.sendMessage("§cOnly players can use this command.");
+            Texts.send(sender, "command.players-only");
             return true;
         }
 
@@ -112,13 +114,17 @@ public class CommandManager implements CommandExecutor, TabCompleter {
     private boolean handleReload(CommandSender sender) {
         Cooking plugin = Cooking.plugin;
         if (plugin == null) {
-            sender.sendMessage("§cPlugin not ready.");
+            Texts.send(sender, "command.not-ready");
             return true;
         }
         plugin.reloadAll();
-        sender.sendMessage("§aCooking reloaded ("
-                + ModelLoader.get().size() + " models, "
-                + FoodLoader.get().size() + " food types).");
+        Texts.send(sender, "command.reloaded", Arg.text("models", ModelLoader.get().size()),
+                Arg.text("types", FoodLoader.get().size()));
+        List<String> problems = Texts.problems();
+        if (!problems.isEmpty()) {
+            Texts.send(sender, "command.problems", Arg.text("count", problems.size()));
+            problems.forEach(problem -> Texts.send(sender, "command.problem", Arg.text("problem", problem)));
+        }
         return true;
     }
 
@@ -213,55 +219,55 @@ public class CommandManager implements CommandExecutor, TabCompleter {
     }
 
     private void sendUsage(Player player) {
-        player.sendMessage("§e/cooking reload");
-        player.sendMessage("§e/cooking food <player> <value>");
-        player.sendMessage("§e/cooking builditem [player] <string>");
-        player.sendMessage("§e/cooking preview mixing_bowl <flour|water|yeast|dough|all|clear>");
-        player.sendMessage("§e/cooking heat");
-        player.sendMessage("§e/cooking nametest <foodString> [#colour]");
-        player.sendMessage("§e/cooking qualitytest pickup <foodString>");
-        player.sendMessage("§e/cooking qualitytest compose <foodString> [context]");
-        player.sendMessage("§e/cooking qualitytest compose2 <food|food|...> [context]");
-        player.sendMessage("§e/cooking husbandry spawn <type> [genetics] [care]");
-        player.sendMessage("§e/cooking husbandry save");
-        player.sendMessage("§7Contexts: " + formatCompositionContexts());
+        Texts.send(player, "command.help", Arg.text("command", "reload"));
+        Texts.send(player, "command.help", Arg.text("command", "food <player> <value>"));
+        Texts.send(player, "command.help", Arg.text("command", "builditem [player] <string>"));
+        Texts.send(player, "command.help", Arg.text("command", "preview mixing_bowl <flour|water|yeast|dough|all|clear>"));
+        Texts.send(player, "command.help", Arg.text("command", "heat"));
+        Texts.send(player, "command.help", Arg.text("command", "nametest <foodString> [#colour]"));
+        Texts.send(player, "command.help", Arg.text("command", "qualitytest pickup <foodString>"));
+        Texts.send(player, "command.help", Arg.text("command", "qualitytest compose <foodString> [context]"));
+        Texts.send(player, "command.help", Arg.text("command", "qualitytest compose2 <food|food|...> [context]"));
+        Texts.send(player, "command.help", Arg.text("command", "husbandry spawn <type> [genetics] [care]"));
+        Texts.send(player, "command.help", Arg.text("command", "husbandry save"));
+        Texts.send(player, "command.contexts", Arg.text("contexts", formatCompositionContexts()));
     }
 
     private boolean handleHusbandry(CommandSender sender, String[] args) {
         if (!sender.hasPermission("cooking.admin")) {
-            sender.sendMessage("§cNo permission.");
+            Texts.send(sender, "command.no-permission");
             return true;
         }
         if (Cooking.plugin != null && !Cooking.plugin.isHusbandryEnabled()) {
-            sender.sendMessage("§cHusbandry is disabled in husbandry.yml.");
+            Texts.send(sender, "command.husbandry-disabled");
             return true;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("save")) {
             return handleHusbandrySave(sender);
         }
         if (args.length < 2 || !args[1].equalsIgnoreCase("spawn")) {
-            sender.sendMessage("§cUsage: /cooking husbandry spawn <type> [genetics] [care]");
-            sender.sendMessage("§cUsage: /cooking husbandry save");
+            Texts.send(sender, "command.usage", Arg.text("command", "husbandry spawn <type> [genetics] [care]"));
+            Texts.send(sender, "command.usage", Arg.text("command", "husbandry save"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cOnly players can spawn animals.");
+            Texts.send(sender, "command.spawn-players-only");
             return true;
         }
         if (args.length < 3) {
-            sender.sendMessage("§cUsage: /cooking husbandry spawn <type> [genetics] [care]");
+            Texts.send(sender, "command.usage", Arg.text("command", "husbandry spawn <type> [genetics] [care]"));
             return true;
         }
         EntityType type;
         try {
             type = EntityType.valueOf(args[2].toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage("§cUnknown entity type.");
+            Texts.send(sender, "command.spawn-unknown-type");
             return true;
         }
         HusbandrySpecies species = HusbandryConfig.species(type);
         if (species == null) {
-            sender.sendMessage("§cThat type is not a husbandry species.");
+            Texts.send(sender, "command.spawn-wrong-type");
             return true;
         }
         int genetics = HusbandryConfig.initialGeneticMax();
@@ -270,7 +276,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             try {
                 genetics = Integer.parseInt(args[3]);
             } catch (NumberFormatException ex) {
-                sender.sendMessage("§cGenetics must be a number.");
+                Texts.send(sender, "command.spawn-genetics");
                 return true;
             }
         }
@@ -278,25 +284,25 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             try {
                 care = Integer.parseInt(args[4]);
             } catch (NumberFormatException ex) {
-                sender.sendMessage("§cCare must be a number.");
+                Texts.send(sender, "command.spawn-care");
                 return true;
             }
         }
         LivingEntity spawned = HusbandrySpawner.spawn(player, type, genetics, care);
         if (spawned == null) {
-            sender.sendMessage("§cFailed to spawn animal.");
+            Texts.send(sender, "command.spawn-failed");
             return true;
         }
-        sender.sendMessage("§aSpawned " + spawned.getName()
-                + " genetics " + Math.max(0, Math.min(HusbandryConfig.maxGenetics(), genetics))
-                + " care " + Math.max(0, Math.min(HusbandryConfig.careMax(), care)) + ".");
+        Texts.send(sender, "command.spawned", Arg.text("animal", spawned.getName()),
+                Arg.text("genetics", Math.max(0, Math.min(HusbandryConfig.maxGenetics(), genetics))),
+                Arg.text("care", Math.max(0, Math.min(HusbandryConfig.careMax(), care))));
         return true;
     }
 
     private boolean handleHusbandrySave(CommandSender sender) {
         HusbandryRepository repository = Cooking.plugin == null ? null : Cooking.plugin.getHusbandryRepository();
         if (repository == null) {
-            sender.sendMessage("§cHusbandry database is not open.");
+            Texts.send(sender, "command.husbandry-closed");
             return true;
         }
         List<HusbandryAnimal> loaded = HusbandryEntities.snapshotLoaded();
@@ -304,23 +310,23 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             repository.upsertAnimals(loaded);
         }
         repository.checkpointWal(false);
-        sender.sendMessage("§aSaved " + loaded.size() + " loaded animals.");
+        Texts.send(sender, "command.husbandry-saved", Arg.text("count", loaded.size()));
         return true;
     }
 
     private boolean handleFood(CommandSender sender, String[] args) {
         if (args.length != 3) {
-            sender.sendMessage("§cUsage: /cooking food <player> <value>");
+            Texts.send(sender, "command.usage", Arg.text("command", "food <player> <value>"));
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
         if (target == null) {
-            sender.sendMessage("§cThat player is not online.");
+            Texts.send(sender, "command.player-offline");
             return true;
         }
         NutritionContext context = NutritionContext.capture(target);
         if (context == null) {
-            sender.sendMessage("§cThat player has no active character.");
+            Texts.send(sender, "command.player-no-character");
             return true;
         }
         RPCharacter character = context.character();
@@ -328,11 +334,11 @@ public class CommandManager implements CommandExecutor, TabCompleter {
         try {
             value = Integer.parseInt(args[2]);
         } catch (NumberFormatException ex) {
-            sender.sendMessage("§cFood must be a whole number.");
+            Texts.send(sender, "command.food-not-a-number");
             return true;
         }
         if (value < 0 || value > NutritionConfig.maxFood()) {
-            sender.sendMessage("§cFood must be between 0 and " + NutritionConfig.maxFood() + ".");
+            Texts.send(sender, "command.food-out-of-range", Arg.text("max", NutritionConfig.maxFood()));
             return true;
         }
         int before = character.getFoodValue();
@@ -347,23 +353,21 @@ public class CommandManager implements CommandExecutor, TabCompleter {
                 + " hudBefore=" + target.getFoodLevel()
                 + " saturation=" + target.getSaturation());
         if (!context.save()) {
-            sender.sendMessage("§cCould not confirm " + target.getName()
-                    + "'s food was saved: they switched character.");
+            Texts.send(sender, "command.food-not-confirmed", Arg.text("player", target.getName()));
             return true;
         }
         NutritionDisplayService.sync(context, "admin");
         if (!context.isCurrent()) {
-            sender.sendMessage("§c" + target.getName()
-                    + "'s food was saved, but they switched character before their hunger bar updated.");
+            Texts.send(sender, "command.food-not-shown", Arg.text("player", target.getName()));
             return true;
         }
         NutritionLog.append("SAVE", target, character,
                 "reason=admin sender=" + sender.getName());
-        sender.sendMessage("§aSet " + target.getName() + "'s food from " + before + " to "
-                + character.getFoodValue() + ".");
+        Texts.send(sender, "command.food-set", Arg.text("player", target.getName()), Arg.text("before", before),
+                Arg.text("after", character.getFoodValue()));
         if (!sender.equals(target)) {
-            target.sendMessage("§eYour food was set to " + character.getFoodValue() + " by "
-                    + sender.getName() + ".");
+            Texts.send(target, "eating.set-by-staff", Arg.text("food", character.getFoodValue()),
+                    Arg.text("staff", sender.getName()));
         }
         return true;
     }
@@ -376,8 +380,8 @@ public class CommandManager implements CommandExecutor, TabCompleter {
 
     private boolean handleQualityTest(Player player, String[] args) {
         if (args.length < 3) {
-            player.sendMessage("§cUsage: /cooking qualitytest <pickup|compose|compose2> ...");
-            player.sendMessage("§7Contexts: " + formatCompositionContexts());
+            Texts.send(player, "command.usage", Arg.text("command", "qualitytest <pickup|compose|compose2> ..."));
+            Texts.send(player, "command.contexts", Arg.text("contexts", formatCompositionContexts()));
             return true;
         }
 
@@ -406,23 +410,23 @@ public class CommandManager implements CommandExecutor, TabCompleter {
 
         FoodParser.Result result = FoodParser.parse(builder.toString());
         if (result == null || result.template == null) {
-            player.sendMessage("§cFailed to parse food string.");
+            Texts.send(player, "command.food-unreadable");
             return true;
         }
 
         if (args[1].equalsIgnoreCase("pickup")) {
             int quality = OriginQualityResolver.resolve(player, result.template);
-            player.sendMessage("§aPickup quality: §f" + quality);
+            Texts.send(player, "command.quality-pickup", Arg.text("quality", quality));
             return true;
         }
 
         if (args[1].equalsIgnoreCase("compose")) {
             int quality = CompositionQualityResolver.resolve(player, List.of(result.template), context);
-            player.sendMessage("§aComposition quality (" + context.name() + "): §f" + quality);
+            Texts.send(player, "command.quality-composition", Arg.text("context", context.name()), Arg.text("quality", quality));
             return true;
         }
 
-        player.sendMessage("§cUsage: /cooking qualitytest <pickup|compose|compose2> ...");
+        Texts.send(player, "command.usage", Arg.text("command", "qualitytest <pickup|compose|compose2> ..."));
         return true;
     }
 
@@ -455,25 +459,29 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             }
             FoodParser.Result result = FoodParser.parse(trimmed);
             if (result == null || result.template == null) {
-                player.sendMessage("§cFailed to parse food string: " + trimmed);
+                Texts.send(player, "command.food-part-unreadable", Arg.text("food", trimmed));
                 return true;
             }
             inputs.add(result.template);
         }
 
         if (inputs.isEmpty()) {
-            player.sendMessage("§cUsage: /cooking qualitytest compose2 <food|food|...> [context]");
+            Texts.send(player, "command.usage", Arg.text("command", "qualitytest compose2 <food|food|...> [context]"));
             return true;
         }
 
         CompositionResult composed = CompositionQualityResolver.compose(player, inputs, context);
-        player.sendMessage("§aComposition (" + context.name() + ")");
-        player.sendMessage("§7Baseline: §f" + composed.getBaselineQuality() + " §7→ Final: §f" + composed.getFinalQuality());
-        player.sendMessage("§7Mains (" + composed.getMains().size() + "): §f" + formatFoodList(composed.getMains()));
-        player.sendMessage("§7Extras (" + composed.getExtras().size() + "): §f" + formatFoodList(composed.getExtras()));
-        player.sendMessage("§7Neutral (" + composed.getNeutral().size() + "): §f" + formatFoodList(composed.getNeutral()));
-        player.sendMessage("§7Lineage mains: §f" + formatOrigins(composed.getLineage().mains()));
-        player.sendMessage("§7Lineage extras: §f" + formatOrigins(composed.getLineage().extras()));
+        Texts.send(player, "command.debug-title", Arg.text("title", "Composition (" + context.name() + ")"));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Baseline → Final"),
+                Arg.text("value", composed.getBaselineQuality() + " → " + composed.getFinalQuality()));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Mains (" + composed.getMains().size() + ")"),
+                Arg.text("value", formatFoodList(composed.getMains())));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Extras (" + composed.getExtras().size() + ")"),
+                Arg.text("value", formatFoodList(composed.getExtras())));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Neutral (" + composed.getNeutral().size() + ")"),
+                Arg.text("value", formatFoodList(composed.getNeutral())));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Lineage mains"), Arg.text("value", formatOrigins(composed.getLineage().mains())));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Lineage extras"), Arg.text("value", formatOrigins(composed.getLineage().extras())));
         if (!composed.getFreshnessTracks().isEmpty()) {
             StringBuilder freshness = new StringBuilder();
             for (Map.Entry<String, Integer> entry : composed.getFreshnessTracks().entrySet()) {
@@ -482,7 +490,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
                 }
                 freshness.append(entry.getKey()).append('=').append(entry.getValue());
             }
-            player.sendMessage("§7Freshness tracks: §f" + freshness);
+            Texts.send(player, "command.debug-value", Arg.text("name", "Freshness tracks"), Arg.text("value", freshness));
         }
         return true;
     }
@@ -516,7 +524,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
 
     private boolean handleNameTest(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage("§cUsage: /cooking nametest <foodString> [#colour]");
+            Texts.send(player, "command.usage", Arg.text("command", "nametest <foodString> [#colour]"));
             return true;
         }
 
@@ -537,7 +545,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
 
         FoodParser.Result result = FoodParser.parse(builder.toString());
         if (result == null || result.template == null) {
-            player.sendMessage("§cFailed to parse food string.");
+            Texts.send(player, "command.food-unreadable");
             return true;
         }
 
@@ -547,7 +555,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
         }
 
         String composed = NameComposer.compose(result.template, extras);
-        player.sendMessage("§aComposed name: §f" + composed);
+        Texts.send(player, "command.name-composed", Arg.trusted("name", composed));
         return true;
     }
 
@@ -559,9 +567,11 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             target = self;
         }
         if (target == null || args.length <= from) {
-            sender.sendMessage(sender instanceof Player
-                    ? "§cUsage: /cooking builditem [player] <itemString>"
-                    : "§cUsage: cooking builditem <player> <itemString> (the player must be online)");
+            if (sender instanceof Player) {
+                Texts.send(sender, "command.usage", Arg.text("command", "builditem [player] <itemString>"));
+            } else {
+                Texts.send(sender, "command.usage-builditem-console");
+            }
             return true;
         }
 
@@ -573,16 +583,15 @@ public class CommandManager implements CommandExecutor, TabCompleter {
         String itemString = builder.toString();
         ItemBuilder.buildFromString(target, itemString, null);
 
-        sender.sendMessage(target == sender
-                ? "§aGenerated item(s) from string!"
-                : "§aGenerated item(s) from string for " + target.getName() + "!");
+        Texts.send(sender, target == sender ? "command.item-built" : "command.item-built-for",
+                Arg.text("player", target.getName()));
         return true;
     }
 
     private boolean handlePreview(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage("§cUsage: /cooking preview <target> ...");
-            player.sendMessage("§cAvailable targets: mixing_bowl");
+            Texts.send(player, "command.usage", Arg.text("command", "preview <target> ..."));
+            Texts.send(player, "command.preview-targets");
             return true;
         }
 
@@ -590,26 +599,26 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             return handleMixingBowlPreview(player, args);
         }
 
-        player.sendMessage("§cUnknown preview target. Available: mixing_bowl");
+        Texts.send(player, "command.preview-unknown-target");
         return true;
     }
 
     private boolean handleMixingBowlPreview(Player player, String[] args) {
         if (args.length < 3) {
-            player.sendMessage("§cUsage: /cooking preview mixing_bowl <flour|water|yeast|dough|all|clear>");
+            Texts.send(player, "command.usage", Arg.text("command", "preview mixing_bowl <flour|water|yeast|dough|all|clear>"));
             return true;
         }
 
         Furniture furniture = findNearestMixingBowl(player);
         if (furniture == null) {
-            player.sendMessage("§cNo mixing bowl found within " + MIXING_BOWL_SEARCH_RADIUS + " blocks.");
+            Texts.send(player, "command.preview-no-bowl", Arg.text("radius", MIXING_BOWL_SEARCH_RADIUS));
             return true;
         }
 
         String action = args[2].toLowerCase();
         if (action.equals("clear")) {
             clearMixingPreview(furniture);
-            player.sendMessage("§aCleared mixing bowl preview slots.");
+            Texts.send(player, "command.preview-cleared");
             return true;
         }
 
@@ -617,21 +626,21 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             previewSlot(furniture, MixingBowlSlots.FLOUR);
             previewSlot(furniture, MixingBowlSlots.WATER);
             previewSlot(furniture, MixingBowlSlots.YEAST);
-            player.sendMessage("§aPreviewing flour, water, and yeast on the nearest mixing bowl.");
+            Texts.send(player, "command.preview-all");
             return true;
         }
 
         if (!isPreviewSlot(action)) {
-            player.sendMessage("§cUnknown slot. Use flour, water, yeast, dough, all, or clear.");
+            Texts.send(player, "command.preview-unknown-slot");
             return true;
         }
 
         if (!previewSlot(furniture, action)) {
-            player.sendMessage("§cNo display model configured for §f" + action + "§c.");
+            Texts.send(player, "command.preview-no-model", Arg.text("slot", action));
             return true;
         }
 
-        player.sendMessage("§aPreviewing §f" + action + " §aon the nearest mixing bowl.");
+        Texts.send(player, "command.preview-slot", Arg.text("slot", action));
         return true;
     }
 
@@ -684,25 +693,25 @@ public class CommandManager implements CommandExecutor, TabCompleter {
     private boolean handleHeat(Player player) {
         Furniture furniture = findNearestFurniture(player, HEAT_SEARCH_RADIUS);
         if (furniture == null) {
-            player.sendMessage("§cNo furniture found within " + HEAT_SEARCH_RADIUS + " blocks.");
+            Texts.send(player, "command.no-furniture", Arg.text("radius", HEAT_SEARCH_RADIUS));
             return true;
         }
 
-        player.sendMessage("§6--- Heat debug ---");
-        player.sendMessage("§7Furniture: §f" + furniture.getId());
-        player.sendMessage("§7UUID: §f" + furniture.getEntityId());
-        player.sendMessage("§7isSource: §f" + HeatSources.isSource(furniture));
-        player.sendMessage("§7isConsumer: §f" + HeatSources.isConsumer(furniture));
+        Texts.send(player, "command.debug-title", Arg.text("title", "Heat debug"));
+        Texts.send(player, "command.debug-value", Arg.text("name", "Furniture"), Arg.text("value", furniture.getId()));
+        Texts.send(player, "command.debug-value", Arg.text("name", "UUID"), Arg.text("value", furniture.getEntityId()));
+        Texts.send(player, "command.debug-value", Arg.text("name", "isSource"), Arg.text("value", HeatSources.isSource(furniture)));
+        Texts.send(player, "command.debug-value", Arg.text("name", "isConsumer"), Arg.text("value", HeatSources.isConsumer(furniture)));
 
         if (HeatSources.isSource(furniture)) {
-            player.sendMessage("§7hasHeat: §f" + HeatSources.hasHeat(furniture));
+            Texts.send(player, "command.debug-value", Arg.text("name", "hasHeat"), Arg.text("value", HeatSources.hasHeat(furniture)));
         }
 
         if (HeatSources.isConsumer(furniture)) {
             var source = HeatSources.findSource(furniture);
-            player.sendMessage("§7findSource: §f"
-                    + (source.isPresent() ? source.get().getId() + " (" + source.get().getEntityId() + ")" : "none"));
-            player.sendMessage("§7consumerHasHeat: §f" + HeatSources.consumerHasHeat(furniture));
+            Texts.send(player, "command.debug-value", Arg.text("name", "findSource"), Arg.text("value",
+                    source.isPresent() ? source.get().getId() + " (" + source.get().getEntityId() + ")" : "none"));
+            Texts.send(player, "command.debug-value", Arg.text("name", "consumerHasHeat"), Arg.text("value", HeatSources.consumerHasHeat(furniture)));
             appendBakeDebug(player, furniture);
         }
 
@@ -717,12 +726,13 @@ public class CommandManager implements CommandExecutor, TabCompleter {
             }
 
             BakingTrayRecipe recipe = BakingTrayRegistry.getByFurniture(tray);
-            player.sendMessage("§6--- Bake debug ---");
-            player.sendMessage("§7nestedTray: §f" + tray.getId());
-            player.sendMessage("§7recipe: §f" + (recipe != null ? recipe.getId() : "none"));
+            Texts.send(player, "command.debug-title", Arg.text("title", "Bake debug"));
+            Texts.send(player, "command.debug-value", Arg.text("name", "nestedTray"), Arg.text("value", tray.getId()));
+            Texts.send(player, "command.debug-value", Arg.text("name", "recipe"),
+                    Arg.text("value", recipe != null ? recipe.getId() : "none"));
             if (recipe != null) {
-                player.sendMessage("§7cook-seconds: §f" + recipe.getBake().getCookSeconds());
-                player.sendMessage("§7burn-seconds: §f" + recipe.getBake().getBurnSeconds());
+                Texts.send(player, "command.debug-value", Arg.text("name", "cook-seconds"), Arg.text("value", recipe.getBake().getCookSeconds()));
+                Texts.send(player, "command.debug-value", Arg.text("name", "burn-seconds"), Arg.text("value", recipe.getBake().getBurnSeconds()));
                 for (String slotId : recipe.getAllSlotIds()) {
                     if (!tray.hasActiveSlot(slotId)) {
                         continue;
@@ -741,9 +751,8 @@ public class CommandManager implements CommandExecutor, TabCompleter {
                     }
                     TagTrack cooked = foodItem.getTagTrack("cooked");
                     int cookedValue = cooked != null ? cooked.getValue() : -1;
-                    player.sendMessage("§7" + slotId + ": §felapsed="
-                            + BakingTrayState.getSlotElapsed(tray, slotId)
-                            + " cooked=" + cookedValue);
+                    Texts.send(player, "command.debug-value", Arg.text("name", slotId), Arg.text("value",
+                            "elapsed=" + BakingTrayState.getSlotElapsed(tray, slotId) + " cooked=" + cookedValue));
                 }
             }
             return;

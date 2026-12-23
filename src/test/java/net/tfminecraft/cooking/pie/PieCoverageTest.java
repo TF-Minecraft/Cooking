@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.pie;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -101,7 +102,6 @@ class PieCoverageTest {
     MockedStatic<InventoryAdder> adder;
     final List<String> modelRefs = new ArrayList<>();
     final List<ItemStack> given = new ArrayList<>();
-    final List<String> messages = new ArrayList<>();
     final Map<String, Object> variables = new HashMap<>();
     final Map<String, ItemStack> encoded = new HashMap<>();
     ItemStack rest;
@@ -139,7 +139,6 @@ class PieCoverageTest {
             return key;
         });
         codec.when(() -> PotReference.decodeStack(anyString())).thenAnswer(inv -> encoded.get((String) inv.getArgument(0)));
-        doAnswer(inv -> { messages.add(inv.getArgument(0)); return null; }).when(env.player).sendMessage(anyString());
         load(CONFIG);
     }
 
@@ -348,12 +347,12 @@ class PieCoverageTest {
         assertFalse(click(new ItemStack(Material.STONE)).isCancelled());
 
         assertTrue(click(fruit("Apple")).isCancelled());
-        assertEquals(List.of("§7Line the tin with a piece of dough first."), messages);
+        assertEquals(List.of("Line the tin with a piece of dough first"), Said.all(env.player));
         assertNull(crust());
 
         when(env.furniture.isAttached()).thenReturn(true);
         assertTrue(click(dough()).isCancelled());
-        assertEquals("§7Take the tin out of the oven first.", messages.get(1));
+        assertEquals("Take the tin out of the oven first", Said.all(env.player).get(1));
         assertNull(crust());
     }
 
@@ -377,7 +376,7 @@ class PieCoverageTest {
 
         click(dough());
         click(env.stack(env.food("cheese", "Cow"), Material.YELLOW_WOOL, 1));
-        assertEquals(List.of("§7There's already dough in this tin.", "§7That doesn't go in a pie."), messages);
+        assertEquals(List.of("There's already dough in this tin", "That doesn't go in a pie"), Said.all(env.player));
 
         variables.put(PieTin.ELAPSED, 1);
         click(fruit("Apple"));
@@ -388,7 +387,7 @@ class PieCoverageTest {
         click(fruit("Cherry"));
         click(meat("Beef"));
         click(mash());
-        assertEquals("§7The pie is full; bake it in the oven.", messages.get(2));
+        assertEquals("The pie is full, bake it in the oven", Said.all(env.player).get(2));
         assertEquals(List.of("Apple", "Cherry", "Beef"), fillingIds());
 
         // An empty hand takes back the last filling, then the dough as it looks in hand.
@@ -412,10 +411,10 @@ class PieCoverageTest {
         PieTin.setBake(env.furniture, 3, PieTin.COOKED);
 
         click(fruit("Apple"));
-        assertEquals(List.of("§7This pie is baked; take it out with an empty hand."), messages);
+        assertEquals(List.of("This pie is baked, take it out with an empty hand"), Said.all(env.player));
         when(env.furniture.isAttached()).thenReturn(true);
         click(fruit("Apple"));
-        assertEquals("§7Take the tin out of the oven first.", messages.get(1));
+        assertEquals("Take the tin out of the oven first", Said.all(env.player).get(1));
 
         assertTrue(click(null).isCancelled());
         assertEquals(1, given.size());
@@ -440,7 +439,7 @@ class PieCoverageTest {
         PieTin.setBake(env.furniture, 5, PieTin.BURNT);
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
         click(null);
-        assertEquals(List.of("§cThis pie can't be made right now."), messages);
+        assertEquals(List.of("This pie can't be made right now."), Said.all(env.player));
         assertNotNull(crust());
         assertTrue(given.isEmpty());
     }
@@ -489,11 +488,11 @@ class PieCoverageTest {
 
     @Test
     void onlyAFilledPieGoesInTheOvenButAnEmptyTinDoes() {
-        assertNull(PieTin.ovenRefusal(env.furniture));
+        assertTrue(PieTin.fitsOven(env.furniture));
         slot("pie", dough());
-        assertEquals("§cFill the pie before baking it.", PieTin.ovenRefusal(env.furniture));
+        assertFalse(PieTin.fitsOven(env.furniture));
         PieTin.setFillings(env.furniture, new ArrayList<>(List.of(fruit("Apple"))));
-        assertNull(PieTin.ovenRefusal(env.furniture));
+        assertTrue(PieTin.fitsOven(env.furniture));
 
         // An empty slot, or one holding air, is no dough.
         env.active.clear();

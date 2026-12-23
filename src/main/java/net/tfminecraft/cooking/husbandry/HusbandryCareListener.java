@@ -11,6 +11,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryCareListener implements Listener {
 
@@ -43,7 +44,7 @@ public final class HusbandryCareListener implements Listener {
         event.setCancelled(true);
         if (!HusbandryOwnershipService.canUse(player, living.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(player)) {
-            player.sendMessage("§cThis is not your animal.");
+            Texts.send(player, "animals.not-yours");
             return;
         }
         HusbandryAnimal animal = stored.get();

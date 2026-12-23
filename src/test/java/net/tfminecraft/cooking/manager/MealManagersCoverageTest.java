@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.manager;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -271,7 +272,7 @@ public class MealManagersCoverageTest {
             ItemStack full = env.hold(soup()); plates.interact(bowl.interact());
             assertEquals(full, env.player.getInventory().getItemInMainHand());
             assertFalse(bowl.active.containsKey("food_item"));
-            verify(env.player).sendMessage("§7There's a salad in this bowl; toss it or take it out first.");
+            Said.times(1, env.player, "Toss the salad in this bowl or take it out first");
         } finally {
             new net.tfminecraft.cooking.salad.SaladConfig().load(new java.io.File(salads.getParentFile(), "missing-salads.yml"));
             salads.delete();

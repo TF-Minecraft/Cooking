@@ -2,6 +2,7 @@ package net.tfminecraft.cooking.husbandry;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryProducts {
 
@@ -18,26 +19,27 @@ public final class HusbandryProducts {
                 || species.hasEgg();
     }
 
-    public static List<String> modeLines(HusbandrySpecies species) {
-        List<String> lines = new ArrayList<>();
+    /** The {@link Texts} keys of how players get this species' products. */
+    public static List<String> modeKeys(HusbandrySpecies species) {
+        List<String> keys = new ArrayList<>();
         if (species == null) {
-            return lines;
+            return keys;
         }
         if (species.canSlaughter()) {
-            lines.add("On slaughter");
+            keys.add("inspect.on-slaughter");
         }
         if (species.canShear()) {
-            lines.add("Shear");
+            keys.add("inspect.shear");
         }
         if (species.canShed()) {
-            lines.add("Shed");
+            keys.add("inspect.shed");
         }
         if (species.canMilk()) {
-            lines.add("Milk");
+            keys.add("inspect.milk");
         }
         if (species.hasEgg()) {
-            lines.add("Eggs");
+            keys.add("inspect.eggs");
         }
-        return lines;
+        return keys;
     }
 }

@@ -9,6 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 
 /** Tells players who tame or ride an unowned animal how to claim it, and their animal limit. */
 public final class HusbandryClaimHint {
@@ -70,50 +73,41 @@ public final class HusbandryClaimHint {
         var directory = HusbandryGuilds.get(false);
         var ref = directory == null ? null : HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
         if (directory != null && ref != null && directory.of(ref) != null && claimable) {
-            player.sendMessage(lines(HusbandryEntities.displayName(entity.getType()), true, untamed, staysWild,
-                    0, HusbandryConfig.maxAnimals(), false).getFirst());
-            HusbandryMessages.send(player, untamed ? "tameFirst" : "wild");
+            Texts.send(player, unclaimed(HusbandryEntities.displayName(entity.getType()), staysWild));
+            Texts.send(player, untamed ? "animals.tameFirst" : "animals.wild");
             HusbandryMessages.usage(player, repository);
             return;
         }
-        for (String line : lines(HusbandryEntities.displayName(entity.getType()),
-                claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals(), false)) player.sendMessage(line);
+        for (Message line : lines(HusbandryEntities.displayName(entity.getType()),
+                claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals())) Texts.send(player, line);
     }
 
     public static void forget(UUID playerUuid) {
         LAST_SENT.remove(playerUuid);
     }
 
-    static List<String> lines(
+    static List<Message> lines(
             String species,
             boolean claimable,
             boolean untamed,
             boolean staysWild,
             int owned,
-            int cap,
-            boolean staff) {
-        String label = species == null || species.isBlank() ? "animal" : species.toLowerCase(Locale.ROOT);
-        String warning = staysWild
-                ? "§eThis " + label + " is not claimed. Anyone can ride it or claim it until someone does."
-                : "§eThis " + label + " is not claimed. Unclaimed animals wander off before"
-                        + " anyone next comes by.";
+            int cap) {
+        Message warning = unclaimed(species, staysWild);
         if (!claimable) {
-            return List.of(warning, "§7This kind of animal cannot be claimed, so it will not stay.");
+            return List.of(warning, Texts.get("animals.not-claimable"));
         }
-        String claim = (untamed ? "Tame it, then right-click" : "Right-click")
-                + " it with an Ownership Token renamed on an anvil";
-        if (staff) {
-            return List.of(warning,
-                    "§7" + claim + ". §8(staff: no animal limit)");
-        }
+        Arg count = Arg.text("count", owned);
+        Arg max = Arg.text("max", cap);
         if (owned >= cap) {
-            return List.of(warning,
-                    "§cYou already own " + owned + "/" + cap + " animals, so you cannot claim it.",
-                    "§7Release one first: shift-right-click it with an empty hand, then click Remove ownership."
-                            + " See §f/animals§7.");
+            return List.of(warning, Texts.get("animals.own-too-many", count, max), Texts.get("animals.how-to-release"));
         }
-        return List.of(warning,
-                "§7" + claim + " to keep it.",
-                "§7You own §f" + owned + "/" + cap + "§7 animals. See §f/animals§7.");
+        return List.of(warning, Texts.get(untamed ? "animals.how-to-claim-untamed" : "animals.how-to-claim"),
+                Texts.get("animals.owned-count", count, max));
+    }
+
+    private static Message unclaimed(String species, boolean staysWild) {
+        return Texts.get(staysWild ? "animals.unclaimed" : "animals.unclaimed-leaves",
+                Arg.text("species", species.toLowerCase(Locale.ROOT)));
     }
 }

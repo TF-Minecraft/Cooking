@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -202,7 +203,7 @@ class ItemBuilderCoverageTest {
             ItemBuilder.buildFromString(player,"bread(type=bread;amount=2;unique=true)",null);
             origin.verify(()->OriginQualityResolver.resolve(eq(player),any()),times(3));
         }
-        ItemBuilder.buildFromString(player,"invalid",null); verify(player).sendMessage("§cInvalid item string!");
+        ItemBuilder.buildFromString(player,"invalid",null); Said.times(1, player, "Invalid item string!");
         assertEquals(4,FoodItem.fromItem(ItemBuilder.buildSingleString("bread(type=bread;quality=4)",null)).getQualityMin());
         assertEquals(3,FoodItem.fromItem(ItemBuilder.buildSingleString("bread(type=bread)",null)).getQualityMin());
     }
@@ -225,7 +226,7 @@ class ItemBuilderCoverageTest {
             }
             adder.verifyNoInteractions();
         }
-        verify(player,times(4)).sendMessage("§cInvalid item string!");
+        Said.times(4, player, "Invalid item string!");
         verify(player,never()).playSound(any(Location.class),any(Sound.class),anyFloat(),anyFloat());
     }
 

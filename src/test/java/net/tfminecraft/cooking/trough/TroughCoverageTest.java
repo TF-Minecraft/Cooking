@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -79,16 +80,16 @@ class TroughCoverageTest {
         ItemStack held = env.hold(env.stack(carrot(), Material.CARROT, 8)); handler.onInteract(trough.interact());
         assertEquals(5, held.getAmount()); assertEquals(3, trough.active.get("a").getCurrentItem().getAmount()); assertEquals("b", TroughHandler.findFirstEmpty(trough.furniture));
         handler.onInteract(trough.interact()); assertEquals(2, held.getAmount()); assertEquals(3, trough.active.get("b").getCurrentItem().getAmount());
-        handler.onInteract(trough.interact()); assertEquals(2, held.getAmount()); assertTrue(env.messages.getLast().contains("3 at a time")); verify(env.manager, times(2)).markDirty(trough.furniture);
+        handler.onInteract(trough.interact()); assertEquals(2, held.getAmount()); assertTrue(Said.all(env.player).getLast().contains("3 at a time")); verify(env.manager, times(2)).markDirty(trough.furniture);
     }
 
     @Test void invalidRottenAndFullInputsKeepTheHeldFood() {
         for (ItemStack input : List.of(new ItemStack(Material.STONE), env.stack(rotten(), Material.CARROT, 3), env.stack(kitchen.food("steak", "meat"), Material.BEEF, 3))) {
             ItemStack held = env.hold(input); handler.onInteract(trough.interact()); assertEquals(held, env.player.getInventory().getItemInMainHand()); assertTrue(trough.active.isEmpty());
         }
-        assertTrue(env.messages.stream().anyMatch(message -> message.contains("Rotten")));
+        assertTrue(Said.all(env.player).stream().anyMatch(message -> message.contains("Rotten")));
         fill(); ItemStack held = env.hold(env.stack(carrot(), Material.CARROT, 3)); handler.onInteract(trough.interact());
-        assertEquals(3, held.getAmount()); assertTrue(env.messages.getLast().contains("full")); assertNull(TroughHandler.findFirstEmpty(trough.furniture)); assertTrue(TroughHandler.isFull(trough.furniture));
+        assertEquals(3, held.getAmount()); assertTrue(Said.all(env.player).getLast().contains("full")); assertNull(TroughHandler.findFirstEmpty(trough.furniture)); assertTrue(TroughHandler.isFull(trough.furniture));
         trough.active.put("a", null); assertFalse(TroughHandler.isOccupied(trough.furniture, "a"));
         trough.place("a", new ItemStack(Material.AIR)); assertFalse(TroughHandler.isOccupied(trough.furniture, "a"));
     }

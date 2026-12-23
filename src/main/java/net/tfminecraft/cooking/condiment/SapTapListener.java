@@ -1,5 +1,7 @@
 package net.tfminecraft.cooking.condiment;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -43,13 +45,13 @@ public final class SapTapListener implements Listener {
         Long ready = chunk.get(key, PersistentDataType.LONG);
         if (ready != null && ready > now) {
             long minutes = Math.max(1, (ready - now + 59_999) / 60_000);
-            player.sendMessage("§7This log has given its sap. Try again in " + minutes + " minute" + (minutes == 1 ? "" : "s") + ".");
+            Texts.send(player, "sap.given", Arg.text("minutes", minutes));
             return;
         }
         FoodParser.Result parsed = FoodParser.parse(CondimentConfig.sapOutput());
         ItemStack sap = parsed == null || parsed.template == null ? null : ItemBuilder.buildSingle(parsed.template, null);
         if (sap == null) {
-            player.sendMessage("§cNo sap can be collected right now.");
+            Texts.send(player, "sap.not-created");
             return;
         }
         chunk.set(key, PersistentDataType.LONG, now + CondimentConfig.sapCooldownMillis());

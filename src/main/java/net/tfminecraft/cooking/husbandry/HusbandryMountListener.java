@@ -9,6 +9,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityTameEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryMountListener implements Listener {
 
@@ -23,7 +24,7 @@ public final class HusbandryMountListener implements Listener {
         }
         if (HusbandryEntities.repository() == null || HusbandryIdentity.session(player).isEmpty()) {
             event.setCancelled(true);
-            player.sendMessage("§cYour character's animal records are not ready.");
+            Texts.send(player, "animals.not-ready-to-ride");
             return;
         }
         if (mount instanceof LivingEntity living) {
@@ -41,7 +42,7 @@ public final class HusbandryMountListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        player.sendMessage("§cThis is not your animal.");
+        Texts.send(player, "animals.not-yours");
     }
 
     @EventHandler

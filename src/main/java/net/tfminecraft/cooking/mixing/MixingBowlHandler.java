@@ -19,6 +19,8 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 
 import net.tfminecraft.cooking.cache.FurnitureCache;
@@ -149,7 +151,7 @@ public class MixingBowlHandler implements Listener {
 
             event.setCancelled(true);
 
-            event.getPlayer().sendMessage("§cKnead the dough first.");
+            Texts.send(event.getPlayer(), "bowl.not-kneaded");
 
             return;
 
@@ -202,7 +204,7 @@ public class MixingBowlHandler implements Listener {
             if (dough == null) {
                 event.setCancelled(true);
                 if (event.hasPlayer()) {
-                    event.getPlayer().sendMessage("§cThis dough cannot be collected right now.");
+                    Texts.send(event.getPlayer(), "bowl.dough-not-ready");
                 }
                 return;
             }
@@ -259,7 +261,7 @@ public class MixingBowlHandler implements Listener {
 
             if (ingredient == null) {
 
-                player.sendMessage("§cYou have to prepare the ingredients before cooking with them.");
+                Texts.send(player, "bowl.not-prepared");
 
                 event.setCancelled(true);
 
@@ -274,7 +276,7 @@ public class MixingBowlHandler implements Listener {
         boolean waterCup = MixingBowlSlots.WATER.equals(expectedSlot) && ItemCache.isCupOfWater(hand);
         ItemStack empty = waterCup ? CupItems.emptyCup() : null;
         if (waterCup && (empty == null || empty.getType().isAir())) {
-            player.sendMessage("§cCould not return an empty cup.");
+            Texts.send(player, "bowl.cup-not-returned");
             event.setCancelled(true);
             return;
         }
@@ -326,7 +328,7 @@ public class MixingBowlHandler implements Listener {
 
         if (foodItem == null) {
 
-            player.sendMessage("§cThat doesn't go in the bowl.");
+            Texts.send(player, "bowl.wrong-item");
 
             event.setCancelled(true);
 
@@ -377,7 +379,7 @@ public class MixingBowlHandler implements Listener {
 
             if (origin == null || origin.isBlank()) {
 
-                player.sendMessage("§cThat doesn't go in the bowl.");
+                Texts.send(player, "bowl.wrong-item");
 
                 event.setCancelled(true);
 
@@ -391,7 +393,7 @@ public class MixingBowlHandler implements Listener {
 
         } else {
 
-            player.sendMessage("§cThat doesn't go in the bowl.");
+            Texts.send(player, "bowl.wrong-item");
 
             event.setCancelled(true);
 
@@ -655,8 +657,8 @@ public class MixingBowlHandler implements Listener {
 
 
     private void sendWrongItemFeedback(Player player, MixingBowlStage stage) {
-        player.sendMessage("§cAdd " + stage.nextIngredientSlot()
-                + (stage == MixingBowlStage.EMPTY ? " first." : " next."));
+        Texts.send(player, stage == MixingBowlStage.EMPTY ? "bowl.add-first" : "bowl.add-next",
+                Arg.text("ingredient", stage.nextIngredientSlot()));
     }
 
 }

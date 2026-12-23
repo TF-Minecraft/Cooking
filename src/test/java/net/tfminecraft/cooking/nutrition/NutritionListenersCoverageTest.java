@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.nutrition;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -230,7 +231,7 @@ class NutritionListenersCoverageTest {
         }
         assertEquals(100,character.getFoodValue());
         PlayerItemConsumeEvent raw=consume(stack("raw",false,"meat",Material.BEEF),EquipmentSlot.HAND);
-        listener.onConsume(raw); assertTrue(raw.isCancelled()); assertTrue(player.nextMessage().contains("prepared"));
+        listener.onConsume(raw); assertTrue(raw.isCancelled()); assertTrue(Said.next(player).contains("prepared"));
         ItemStack cookedStack=stack("cooked",true,"meat",Material.COOKED_BEEF); cookedStack.setAmount(2);
         player.getInventory().setItemInMainHand(cookedStack);
         PlayerItemConsumeEvent cooked=consume(cookedStack,EquipmentSlot.HAND);
@@ -700,7 +701,7 @@ class NutritionListenersCoverageTest {
         listener.onConsume(pending);
 
         assertTrue(pending.isCancelled());
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(player));
         assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
         assertEquals(100, character.getFoodValue()); verifyNoInteractions(players);
         characters.activate(player, character.getId());
@@ -727,7 +728,7 @@ class NutritionListenersCoverageTest {
         listener.onMilkBucket(pending);
 
         assertTrue(pending.isCancelled());
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(player));
         assertEquals(Material.MILK_BUCKET, player.getInventory().getItemInOffHand().getType());
         assertEquals(100, character.getFoodValue()); verifyNoInteractions(players);
         characters.activate(player, character.getId());
@@ -754,12 +755,12 @@ class NutritionListenersCoverageTest {
         listener.onCupWithoutCharacter(pending);
 
         assertTrue(pending.isCancelled());
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(player));
         assertEquals(drink, player.getInventory().getItemInMainHand());
         characters.activate(player, character.getId());
         PlayerItemConsumeEvent ready = consume(drink, EquipmentSlot.HAND);
         listener.onCupWithoutCharacter(ready);
-        assertFalse(ready.isCancelled()); assertNull(player.nextMessage());
+        assertFalse(ready.isCancelled()); assertNull(Said.next(player));
     }
 
     @Test void cupRefusalIgnoresOtherItems() {
@@ -769,7 +770,7 @@ class NutritionListenersCoverageTest {
         new DrinkConsumeListener().onCupWithoutCharacter(bread);
         new DrinkConsumeListener().onCupWithoutCharacter(nothing);
         assertFalse(bread.isCancelled()); verify(nothing, never()).setCancelled(anyBoolean());
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
     }
 
     @Test void pendingMilkCupIntakeDoesNotQueueWorkForTheNextReadySession() {

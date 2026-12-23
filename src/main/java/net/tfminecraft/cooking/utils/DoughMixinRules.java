@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.cache.NamingConfig;
 import net.tfminecraft.cooking.item.FoodItem;
 import net.tfminecraft.cooking.item.tag.TagTrack;
@@ -26,7 +27,7 @@ public final class DoughMixinRules {
         }
         if (hasSugar) {
             if (player != null) {
-                player.sendMessage("§cThe bowl already has a sweetener.");
+                Texts.send(player, "bowl.has-sugar");
             }
             return false;
         }
@@ -42,7 +43,7 @@ public final class DoughMixinRules {
             for (String existing : fruitOrigins) {
                 if (existing != null && existing.equalsIgnoreCase(origin)) {
                     if (player != null) {
-                        player.sendMessage("§cThat fruit is already in the bowl.");
+                        Texts.send(player, "bowl.has-fruit");
                     }
                     return false;
                 }
@@ -50,7 +51,7 @@ public final class DoughMixinRules {
         }
         if (fruitOrigins.size() >= NamingConfig.getDoughFillerMax()) {
             if (player != null) {
-                player.sendMessage("§cYou can't add more fruit.");
+                Texts.send(player, "bowl.fruit-full");
             }
             return false;
         }

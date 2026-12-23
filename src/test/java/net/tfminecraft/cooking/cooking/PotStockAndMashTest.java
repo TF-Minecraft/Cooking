@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.cooking;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -211,7 +212,7 @@ class PotStockAndMashTest {
     void anEmptyPotMashesExactlyItsIngredientsWithoutWaterOrHeatAndServesThemByLadle() {
         // An extra goes in only once something is there to mash; on its own salt is no mash.
         hold(food("salt", 1));
-        verify(env.player).sendMessage("§cWater isn't boiling yet...");
+        Said.times(1, env.player, "The water isn't boiling yet");
         assertTrue(pot.isEmpty());
 
         ItemStack potatoes = potatoes(5);
@@ -222,14 +223,14 @@ class PotStockAndMashTest {
 
         // Too early to mash, and no water, stock or stray food while the ingredients are in.
         hold(new ItemStack(Material.STICK));
-        verify(env.player).sendMessage("§cIt needs exactly 4 potatoes and a butter to mash.");
+        Said.times(1, env.player, "It needs exactly 4 potatoes and a butter to mash");
         for (ItemStack wet : List.of(new ItemStack(Material.WATER_BUCKET), food("stock", 1), new ItemStack(Material.HONEY_BOTTLE))) {
             assertTrue(hold(wet).isCancelled());
         }
-        verify(env.player, times(3)).sendMessage(PotReference.MASH_NOT_WATER);
+        Said.times(3, env.player, "There's a mash in this pot. Take it back out with an empty hand or ladle it out before adding water.");
         assertFalse(pot.getSecondaries().containsKey("liquid"));
         hold(food("flour", 1));
-        verify(env.player).sendMessage("§cThat doesn't go in this mash.");
+        Said.times(1, env.player, "That doesn't go in this mash");
 
         // Heat does nothing to a mash.
         env.heated = true;
@@ -238,12 +239,12 @@ class PotStockAndMashTest {
 
         for (int i = 0; i < 3; i++) hold(potatoes(1));
         hold(potatoes(1));
-        verify(env.player, times(2)).sendMessage("§cThat doesn't go in this mash.");
+        Said.times(2, env.player, "That doesn't go in this mash");
         hold(milk(2));
         assertEquals(1, hand().getAmount());
         assertEquals(1, count(Material.GLASS), "The empty cup comes back");
         hold(milk(1));
-        verify(env.player, times(3)).sendMessage("§cThat doesn't go in this mash.");
+        Said.times(3, env.player, "That doesn't go in this mash");
         hold(butter());
         assertEquals(5, pot.getSlots().keySet().stream().filter(key -> key.startsWith("input")).count());
 
@@ -261,9 +262,9 @@ class PotStockAndMashTest {
         assertTrue(pot.isMashed());
 
         hold(new ItemStack(Material.STICK));
-        verify(env.player).sendMessage("§7It's mashed. Serve it with a ladle.");
+        Said.times(1, env.player, "Mashed | Serve it with a ladle");
         hold(potatoes(1));
-        verify(env.player).sendMessage("§cLadle the mash out first.");
+        Said.times(1, env.player, "Ladle the mash out first");
         hold(new ItemStack(Material.AIR));
         assertEquals(6, pot.getSlots().size());
 
@@ -318,7 +319,7 @@ class PotStockAndMashTest {
         hold(new ItemStack(Material.WATER_BUCKET));
         boil();
         assertTrue(hold(butter()).isCancelled());
-        verify(env.player).sendMessage("§cThat goes in a mash, which is made in an empty pot without water.");
+        Said.times(1, env.player, "That goes in a mash, which is made in an empty pot without water.");
         assertTrue(pot.getSlots().isEmpty());
         // Boiled potatoes are soup pieces in water; salt and the rest follow the soup's rules as before.
         hold(potatoes(1));
@@ -333,7 +334,7 @@ class PotStockAndMashTest {
         load(CONFIG.replace("amount: 4", "amount: 6"));
         for (int i = 0; i < 5; i++) hold(potatoes(1));
         hold(potatoes(1));
-        verify(env.player).sendMessage("§cThe pot is full.");
+        Said.times(1, env.player, "The pot is full");
         assertEquals(1, hand().getAmount());
     }
 
@@ -345,13 +346,13 @@ class PotStockAndMashTest {
 
         env.builder.when(() -> ItemBuilder.buildSingleWithQuality(any(), any(), anyInt())).thenReturn(null);
         hold(new ItemStack(Material.PAPER));
-        verify(env.player).sendMessage("§cThis can't be served right now.");
+        Said.times(1, env.player, "This mash cannot be served right now.");
 
         // pot.yml lost the recipe: nothing to serve, mash or show after a reload.
         load("mashes: {}");
         hold(new ItemStack(Material.PAPER));
         hold(new ItemStack(Material.STICK));
-        verify(env.player, times(2)).sendMessage("§cThis can't be served right now.");
+        Said.times(2, env.player, "This mash cannot be served right now.");
         env.definitions.remove("liquid");
         pot = new PotReference(env.furniture, Method.POT);
         pot.rebuildFromFurniture();
@@ -367,7 +368,7 @@ class PotStockAndMashTest {
         pot = new PotReference(env.furniture, Method.POT);
         pot.rebuildFromFurniture();
         hold(new ItemStack(Material.STICK));
-        verify(env.player).sendMessage("§cThere's nothing here to mash.");
+        Said.times(1, env.player, "There's nothing here to mash");
         pot.clear();
         assertFalse(pot.getSlots().isEmpty());
         assertTrue(env.active.containsKey("input_1"));

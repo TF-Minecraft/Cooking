@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking;
 
+import net.tfminecraft.tlibs.feedback.PluginMessages;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
@@ -182,9 +183,10 @@ public class Cooking extends JavaPlugin {
         try {
             // Registration may arrive later; this checks API compatibility only.
             Characters.available();
+            PluginMessages.class.getName();
         } catch (LinkageError error) {
             incompatibleCharacterApi = true;
-            getLogger().severe("Cooking requires TLibs 2.3.0 or newer; disabling.");
+            getLogger().severe("Cooking requires TLibs 2.9.0 or newer; disabling.");
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
@@ -192,6 +194,7 @@ public class Cooking extends JavaPlugin {
 
         createFolders();
         createConfigs();
+        Texts.load(this);
         loadConfigs();
         TLibs.getItemAPI().registerPathHandler("c", CookingPathHandler.INSTANCE);
         husbandryEnabled = HusbandryConfig.enabled();
@@ -312,6 +315,7 @@ public class Cooking extends JavaPlugin {
     public void reloadAll() {
         ItemRef.clearCache();
         ConversionManager.clearGroundSamples();
+        Texts.reload();
         loadConfigs();
         if (ItemScanService.get() != null) {
             // Food skipped as unchanged must be looked at again with the new config.

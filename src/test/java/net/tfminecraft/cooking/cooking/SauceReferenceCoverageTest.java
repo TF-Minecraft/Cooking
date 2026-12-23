@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -61,8 +62,7 @@ class SauceReferenceCoverageTest {
         assertFalse(sauce.isEmpty());
         assertEquals(0, cookedEvents());
         verify(env.player, never()).swingMainHand();
-        verify(env.player).sendMessage(argThat((String message) ->
-                message != null && message.toLowerCase(Locale.ROOT).contains("sauce")));
+        assertTrue(Said.all(env.player).toString().contains("sauce"));
 
         // A saucepan contains one complete batch; a failed scoop must leave it collectable.
         when(ItemBuilder.buildSingleWithQuality(any(), any(), anyInt())).thenAnswer(invocation ->

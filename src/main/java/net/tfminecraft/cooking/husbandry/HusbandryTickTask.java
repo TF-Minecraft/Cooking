@@ -10,6 +10,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.database.SqliteDatabaseException;
 import net.tfminecraft.cooking.Cooking;
 
@@ -61,8 +63,10 @@ public final class HusbandryTickTask {
             var at = e.getLocation();
             chunks.merge(e.getWorld().getName() + "/" + (at.getBlockX() >> 4) + "/" + (at.getBlockZ() >> 4), 1, Integer::sum);
         }
-        HusbandryMessages.send(player, "stats", repo.property.all().size(), repo.untamed(),
-                chunks.values().stream().mapToInt(Integer::intValue).max().orElse(0), denied, lastMicros, peakMicros);
+        Texts.send(player, "animals.stats", Arg.text("owned", repo.property.all().size()),
+                Arg.text("untamed", repo.untamed()),
+                Arg.text("chunk", chunks.values().stream().mapToInt(Integer::intValue).max().orElse(0)),
+                Arg.text("denied", denied), Arg.text("last", lastMicros), Arg.text("peak", peakMicros));
     }
 
     private static void pulse() {

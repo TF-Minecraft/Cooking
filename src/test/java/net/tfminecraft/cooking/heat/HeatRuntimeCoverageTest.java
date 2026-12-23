@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.heat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -81,7 +82,7 @@ class HeatRuntimeCoverageTest {
         assertFalse(HeatSources.hasBlockingConsumerAbove(oven.furniture));
         when(fire.type.canPickup()).thenReturn(true); env.hold(new ItemStack(Material.AIR));
         FurnitureInteractEvent event=fire.interact(); listener.onInteract(event); assertTrue(event.isCancelled());
-        assertTrue(env.messages.getLast().contains("Remove the piece above"));
+        assertTrue(Said.all(env.player).getLast().contains("Remove the piece above"));
         listener.onInteract(new FurnitureInteractEvent(null,fire.furniture)); listener.onInteract(new FurnitureInteractEvent(env.player,null));
         when(env.player.isSneaking()).thenReturn(true); assertAllowed(listener); when(env.player.isSneaking()).thenReturn(false);
         env.hold(new ItemStack(Material.STICK)); assertAllowed(listener); env.hold(new ItemStack(Material.AIR));

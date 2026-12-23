@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -205,10 +206,10 @@ class MillingStoneCoverageTest {
         ItemStack shortStack = env.hold(new ItemStack(Material.WHEAT, 4));
         var tooFew = station.interact(); handler.onInteract(tooFew);
         assertTrue(tooFew.isCancelled()); assertEquals(4, shortStack.getAmount());
-        assertTrue(env.messages.contains("§cYou need 8 wheat to fill the mill."));
+        assertTrue(Said.all(env.player).contains("You need 8 wheat to fill the mill"));
         ItemStack wrong = env.hold(new ItemStack(Material.STONE, 8));
         handler.onInteract(station.interact()); assertEquals(8, wrong.getAmount());
-        assertTrue(env.messages.contains("§cThat doesn't go in the mill."));
+        assertTrue(Said.all(env.player).contains("That doesn't go in the mill"));
         assertTrue(station.variables.isEmpty());
         recipe(null, null, null);
         FoodItem rejected = env.food("barley", "Barley", 3);
@@ -292,7 +293,7 @@ class MillingStoneCoverageTest {
     void unavailableFlourDoesNotClearAReadyBatchAndRejectedInventoryDeliveryDropsIt() {
         ready(); env.templates.remove("flour");
         handler.onInteract(station.interact());
-        assertTrue(env.messages.contains("§cFailed to create flour."));
+        assertTrue(Said.all(env.player).contains("The flour could not be made."));
         assertEquals(MillingStoneStage.READY, MillingStoneState.getStage(station.furniture));
         assertTrue(station.active.containsKey("flour"));
         env.templates.put("flour", env.food("flour", "Wheat", 3));
@@ -331,7 +332,7 @@ class MillingStoneCoverageTest {
         var event = new FurnitureBreakEvent(station.furniture, env.player);
         handler.onBreak(event);
         assertTrue(event.isCancelled(), "A failed refund must not silently destroy the paid ingredients");
-        verify(env.player).sendMessage("§cThe mill's contents could not be returned. Please ask staff to check its recipe.");
+        Said.times(1, env.player, "The mill's contents could not be returned. Please ask staff to check its recipe.");
         assertEquals(saved, station.variables); assertTrue(env.dropped.isEmpty());
         assertEquals(ground ? MillingStoneStage.READY : MillingStoneStage.LOADED, MillingStoneState.getStage(station.furniture));
     }
@@ -474,7 +475,7 @@ class MillingStoneCoverageTest {
         ItemStack few = env.hold(new ItemStack(Material.SUGAR_CANE, 3));
         handler.onInteract(station.interact());
         assertEquals(3, few.getAmount());
-        assertTrue(env.messages.contains("§cYou need 8 sugar cane to fill the mill."));
+        assertTrue(Said.all(env.player).contains("You need 8 sugar cane to fill the mill"));
         ItemStack cane = env.hold(new ItemStack(Material.SUGAR_CANE, 9));
         handler.onInteract(station.interact());
         assertEquals(1, cane.getAmount());

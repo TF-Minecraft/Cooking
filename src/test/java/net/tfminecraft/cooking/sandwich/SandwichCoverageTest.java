@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -295,7 +296,7 @@ class SandwichCoverageTest {
         slot("input_1", env.raw(1));
         ItemStack slices = bread();
         assertTrue(click(slices).isCancelled());
-        verify(env.player).sendMessage("§7Clear the board before you start a sandwich on it.");
+        Said.times(1, env.player, "Clear the board before you start a sandwich on it");
         assertEquals(8, env.player.getInventory().getItemInMainHand().getAmount());
         assertNull(layer(1));
 
@@ -314,7 +315,7 @@ class SandwichCoverageTest {
         assertEquals(0f, lift(1));
 
         click(bread());
-        verify(env.player).sendMessage("§7Put a filling on the bread first.");
+        Said.times(1, env.player, "Put a filling on the bread first");
         assertNull(layer(2));
 
         click(jam("Strawberry"));
@@ -328,7 +329,7 @@ class SandwichCoverageTest {
         env.updater.verify(() -> ItemUpdater.applyItemUpdate(any(), any(), isNull()));
 
         click(new ItemStack(Material.STONE));
-        verify(env.player).sendMessage("§7That doesn't go in a sandwich.");
+        Said.times(1, env.player, "That doesn't go in a sandwich");
 
         click(jam("Strawberry"));
         ItemStack cheese = cheese();
@@ -339,7 +340,7 @@ class SandwichCoverageTest {
         assertEquals(1.1f / 16, lift(3), 1e-6);
 
         click(jam("Plum"));
-        verify(env.player).sendMessage("§7There's no room for more; close the sandwich with a slice of bread.");
+        Said.times(1, env.player, "There's no room for more, close the sandwich with a slice of bread");
         assertNull(layer(4));
 
         click(bread());
@@ -370,7 +371,7 @@ class SandwichCoverageTest {
         slot("sandwich_3", bread());
         env.parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
         click(null);
-        verify(env.player).sendMessage("§cThis sandwich can't be made right now.");
+        Said.times(1, env.player, "This sandwich can't be made right now.");
         assertNotNull(layer(3));
         assertTrue(given.isEmpty());
     }

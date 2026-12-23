@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.*;
 import java.nio.file.*;
 import java.sql.*;
@@ -55,7 +56,7 @@ class HusbandryRemainingCoverageTest {
     PlayerInteractEntityEvent interaction(Entity entity) { return new PlayerInteractEntityEvent(f.player, entity, EquipmentSlot.HAND); }
     void hold(Material material, int amount) { f.player.getInventory().setItemInMainHand(new ItemStack(material, amount)); }
     int held() { return f.player.getInventory().getItemInMainHand().getAmount(); }
-    void clearMessages() { while (f.player.nextMessage() != null) { } }
+    void clearMessages() { while (Said.next(f.player) != null) { } }
     void products() throws Exception {
         for (String species : List.of("COW", "SHEEP")) {
             f.config.set("species." + species + ".slaughter.meat", "meat(type=roast)");
@@ -87,8 +88,8 @@ class HusbandryRemainingCoverageTest {
         listener.onInteract(new PlayerInteractEntityEvent(f.player, cow, EquipmentSlot.OFF_HAND)); listener.onInteract(interaction(cow));
         hold(Material.SHEARS, 1); listener.onInteract(interaction(f.spawn(ItemDisplay.class)));
         when(f.plugin.getHusbandryRepository()).thenReturn(null); listener.onInteract(interaction(cow)); when(f.plugin.getHusbandryRepository()).thenReturn(f.repository);
-        listener.onInteract(interaction(cow)); assertTrue(f.player.nextMessage().contains("cannot be neutered"));
-        HusbandryAnimal animal = f.record(cow); listener.onInteract(interaction(cow)); assertTrue(f.player.nextMessage().contains("not your")); assertFalse(animal.neutered());
+        listener.onInteract(interaction(cow)); assertTrue(Said.next(f.player).contains("cannot be neutered"));
+        HusbandryAnimal animal = f.record(cow); listener.onInteract(interaction(cow)); assertTrue(Said.next(f.player).contains("not your")); assertFalse(animal.neutered());
         f.own(animal, f.player); var event = interaction(cow); listener.onInteract(event); assertTrue(event.isCancelled()); assertTrue(animal.neutered());
         assertTrue(f.repository.getAnimal(animal.uuid()).orElseThrow().neutered()); assertEquals(1, ((Damageable) f.player.getInventory().getItemInMainHand().getItemMeta()).getDamage());
         listener.onInteract(interaction(cow)); assertEquals(1, ((Damageable) f.player.getInventory().getItemInMainHand().getItemMeta()).getDamage());
@@ -136,13 +137,13 @@ class HusbandryRemainingCoverageTest {
 
     @Test void animalCommandsReportAvailabilityPermissionsAndCurrentOwnedLocations() {
         var command = new HusbandryAnimalsCommand(); CommandSender console = mock(CommandSender.class);
-        Cooking.plugin = null; assertTrue(command.onCommand(f.player, null, "animals", new String[0])); assertTrue(f.player.nextMessage().contains("not available")); Cooking.plugin = f.plugin;
-        command.onCommand(f.player, null, "animals", new String[]{"Neighbour"}); assertTrue(f.player.nextMessage().contains("only list your own"));
-        command.onCommand(console, null, "animals", new String[0]); verify(console).sendMessage(any(net.kyori.adventure.text.Component.class));
-        f.player.setOp(true); command.onCommand(f.player, null, "animals", new String[]{"NeverJoined"}); assertTrue(f.player.nextMessage().contains("No player"));
+        Cooking.plugin = null; assertTrue(command.onCommand(f.player, null, "animals", new String[0])); assertTrue(Said.next(f.player).contains("not available")); Cooking.plugin = f.plugin;
+        command.onCommand(f.player, null, "animals", new String[]{"Neighbour"}); assertTrue(Said.next(f.player).contains("only list your own"));
+        command.onCommand(console, null, "animals", new String[0]); Said.times(1, console, "Usage: /animals <player>");
+        f.player.setOp(true); command.onCommand(f.player, null, "animals", new String[]{"NeverJoined"}); assertTrue(Said.next(f.player).contains("No player"));
         Cow cow = f.spawn(Cow.class); HusbandryAnimal animal = f.record(cow); f.own(animal, f.player); cow.teleport(new Location(f.world, 9, 66, 8)); animal.setDirtySince(1L);
-        command.onCommand(f.player, null, "animals", new String[0]); assertEquals(9, animal.x()); assertEquals("Your character's animals (1)", ChatColor.stripColor(f.player.nextMessage())); assertEquals("Personal animals across your account: 1/2", ChatColor.stripColor(f.player.nextMessage())); clearMessages();
-        HusbandryAnimal offline = f.ownedOffline("Offline"); command.onCommand(f.player, null, "animals", new String[]{f.player.getName()}); assertNotNull(f.player.nextMessage()); clearMessages();
+        command.onCommand(f.player, null, "animals", new String[0]); assertEquals(9, animal.x()); assertEquals("Your character's animals (1)", ChatColor.stripColor(Said.next(f.player))); assertEquals("Personal animals across your account: 1/2", ChatColor.stripColor(Said.next(f.player))); clearMessages();
+        HusbandryAnimal offline = f.ownedOffline("Offline"); command.onCommand(f.player, null, "animals", new String[]{f.player.getName()}); assertNotNull(Said.next(f.player)); clearMessages();
         assertEquals(List.of("Farmer"), command.onTabComplete(f.player, null, "animals", new String[]{"f"})); assertEquals(List.of("Farmer", "Neighbour"), command.onTabComplete(f.player, null, "animals", new String[]{""}));
         assertTrue(command.onTabComplete(f.neighbour, null, "animals", new String[]{""}).isEmpty()); assertTrue(command.onTabComplete(f.player, null, "animals", new String[0]).isEmpty());
         assertTrue(f.repository.exists(offline.uuid()));
@@ -269,11 +270,11 @@ class HusbandryRemainingCoverageTest {
         Ageable ageable = mock(Ageable.class); when(ageable.isAdult()).thenReturn(false); HusbandryGrowth.applyMaturity(ageable, animal, 100); verify(ageable).setAdult();
         LivingEntity nonAgeable = mock(LivingEntity.class); HusbandryGrowth.applyMaturity(nonAgeable, animal, 100); verifyNoInteractions(nonAgeable);
         animal.setHungrySince(1L); var roster = HusbandryRoster.render("Farmer", true, List.of(new HusbandryOwned(animal, "owner")), 2, 100);
-        assertTrue(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(roster.getLast()).contains("Hungry"));
+        assertTrue(roster.getLast().plain().contains("Hungry"));
         animal.setMatureAt(200L); cow.setAdult(); cow.setAgeLock(false); HusbandryGrowth.applyMaturity(cow, animal, 100); assertFalse(cow.isAdult()); assertTrue(cow.getAgeLock());
         assertTrue(HusbandryEntities.getLoaded(null).isEmpty());
-        products(); assertTrue(HusbandryProducts.modeLines(HusbandryConfig.species(EntityType.COW)).contains("Shed")); assertTrue(HusbandryProducts.modeLines(null).isEmpty());
-        f.config.set("remove-unowned", List.of("COW")); f.reload(); HusbandryClaimHint.remind(f.player, cow); clearMessages(); HusbandryClaimHint.remind(f.player, cow); assertNull(f.player.nextMessage());
+        products(); assertTrue(HusbandryProducts.modeKeys(HusbandryConfig.species(EntityType.COW)).contains("inspect.shed")); assertTrue(HusbandryProducts.modeKeys(null).isEmpty());
+        f.config.set("remove-unowned", List.of("COW")); f.reload(); HusbandryClaimHint.remind(f.player, cow); clearMessages(); HusbandryClaimHint.remind(f.player, cow); assertNull(Said.next(f.player));
     }
 
     @Test void feedingQualityExpiresOffersAndFallsBackWhenExternalMatchingFails() {

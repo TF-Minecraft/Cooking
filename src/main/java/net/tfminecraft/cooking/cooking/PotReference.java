@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.cooking;
 
+import net.tfminecraft.tlibs.feedback.Arg;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
@@ -80,8 +82,6 @@ public class PotReference extends CookingReference {
     private static final String VAR_MASHED = "pot.mashed";
     private static final String VAR_MASH_SERVINGS = "pot.mashServings";
     private static final String WATER_COLOUR = "3d85c6";
-    static final String MASH_NOT_WATER =
-            "§cThere's a mash in this pot. Take it back out with an empty hand or ladle it out before adding water.";
     static final int MAX_MAINS = 5;
 
     private final Map<String, ItemStack> extraItems = new HashMap<>();
@@ -257,7 +257,7 @@ public class PotReference extends CookingReference {
 
         ItemStack output = ItemBuilder.buildSingleWithQuality(soup, ladle, quality);
         if (output == null) {
-            p.sendMessage("§cThis soup cannot be served right now.");
+            Texts.send(p, "pot.not-served");
             return;
         }
 
@@ -339,7 +339,7 @@ public class PotReference extends CookingReference {
 
     public boolean canAdd(Player p, ItemStack i) {
         if(!isBoiling()) {
-            p.sendMessage("§cWater isn't boiling yet...");
+            Texts.send(p, "pot.not-boiling");
             return false;
         }
         if (!secondaries.containsKey("liquid")) return false;
@@ -354,11 +354,11 @@ public class PotReference extends CookingReference {
 
         if (extraSlotKey(cat) != null) {
             if (!isSoup()) {
-                if (p != null) p.sendMessage("§cMash the pot into soup first.");
+                if (p != null) Texts.send(p, "pot.not-mashed");
                 return false;
             }
             if (hasSlot(cat)) {
-                if (p != null) p.sendMessage("§cThat is already in the pot.");
+                if (p != null) Texts.send(p, "pot.has-ingredient");
                 return false;
             }
             return true;
@@ -369,7 +369,7 @@ public class PotReference extends CookingReference {
         CookData data = fi.getCookData();
         if(!data.hasMethod(method)) return false;
         if (mainCount() >= MAX_MAINS) {
-            if (p != null) p.sendMessage("§cThe pot is full.");
+            if (p != null) Texts.send(p, "pot.full");
             return false;
         }
         return true;
@@ -484,12 +484,12 @@ public class PotReference extends CookingReference {
             PotLiquid pouring = held == null ? null : PotConfig.liquidFor(held);
             if (isMashing()) {
                 boolean water = pouring != null || ItemCache.isPotWaterInput(item) || isWrongPotWaterSource(item);
-                p.sendMessage(water ? MASH_NOT_WATER : "§cThat doesn't go in this mash.");
+                Texts.send(p, water ? "pot.has-mash" : "pot.not-in-mash");
                 e.setCancelled(true);
                 return;
             }
             if (isWrongPotWaterSource(item)) {
-                p.sendMessage("Use a water bucket to fill the pot.");
+                Texts.send(p, "pot.needs-bucket");
                 return;
             }
             if (ItemCache.isPotWaterInput(item)) {
@@ -507,7 +507,7 @@ public class PotReference extends CookingReference {
                 return;
             }
         } else if (goesInMashOnly(item)) {
-            p.sendMessage("§cThat goes in a mash, which is made in an empty pot without water.");
+            Texts.send(p, "pot.mash-only");
             e.setCancelled(true);
             return;
         }
@@ -623,7 +623,7 @@ public class PotReference extends CookingReference {
     private boolean addToMash(Player p, ItemStack item, FoodItem food) {
         if (food == null) return false;
         if (isMashed()) {
-            p.sendMessage("§cLadle the mash out first.");
+            Texts.send(p, "pot.ladle-mash");
             return true;
         }
         List<FoodItem> pieces = mashIngredients();
@@ -655,7 +655,7 @@ public class PotReference extends CookingReference {
                 return;
             }
         }
-        p.sendMessage("§cThe pot is full.");
+        Texts.send(p, "pot.full");
     }
 
     private void addMashExtra(Player p, ItemStack item, MashRecipe.Extra extra) {
@@ -694,7 +694,7 @@ public class PotReference extends CookingReference {
     /** The masher mashes a pot that holds exactly a mash's ingredients; otherwise it says what's needed. */
     private void mashDish(Player p) {
         if (isMashed()) {
-            p.sendMessage("§7It's mashed. Serve it with a ladle.");
+            Texts.send(p, "pot.mashed");
             return;
         }
         List<FoodItem> pieces = mashIngredients();
@@ -713,7 +713,8 @@ public class PotReference extends CookingReference {
             }
             if (holding == null) holding = recipe;
         }
-        p.sendMessage(holding == null ? "§cThere's nothing here to mash." : "§cIt needs exactly " + holding.getHint() + " to mash.");
+        if (holding == null) Texts.send(p, "pot.nothing-to-mash");
+        else Texts.send(p, "pot.mash-needs", Arg.text("ingredients", holding.getHint()));
     }
 
     /** The pieces sink out of sight and the pot shows the mash, as low as the servings taken. */
@@ -731,7 +732,7 @@ public class PotReference extends CookingReference {
         MashRecipe recipe = PotConfig.mash(mashedId());
         ItemStack output = recipe == null ? null : MashItems.serve(p, recipe, slots.values(), mashExtras(), ladle);
         if (output == null) {
-            p.sendMessage("§cThis can't be served right now.");
+            Texts.send(p, "pot.mash-not-served");
             return;
         }
         HeldStack.useOneIntoHand(p, output);

@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.manager;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -77,7 +78,7 @@ class PlateLadledFoodTest {
 
         // Three foods fill a plate: nothing more goes on, and the ladle stays full.
         serve(ladled(1));
-        assertTrue(env.messages.contains("§7There's no room left on this plate."));
+        assertTrue(Said.all(env.player).contains("There's no room left on this plate"));
         assertTrue(MashItems.isLadled(env.player.getInventory().getItemInMainHand()));
     }
 

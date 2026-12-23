@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.File;
 import java.util.*;
 
@@ -161,7 +162,7 @@ public class ButterChurnCoverageTest {
         verify(e.manager).markDirty(s.f);
         s.place("input_1", event.getItem());
         var duplicate = s.add(event.getItem(), "input_1"); handler.onMilkAdd(duplicate);
-        assertTrue(duplicate.isCancelled()); assertTrue(e.messages.contains("The churn already has milk."));
+        assertTrue(duplicate.isCancelled()); assertTrue(Said.all(e.player).contains("The churn already has milk"));
         s.active.clear(); handler.onMilkAdd(s.add(new ItemStack(Material.MILK_BUCKET), "input_1"));
         assertEquals(DairyOrigin.COW, ButterChurnState.getMilkOrigin(s.f));
         handler.onMilkAdd(s.add(new ItemStack(Material.STONE), "decor"));
@@ -201,13 +202,13 @@ public class ButterChurnCoverageTest {
         assertTrue(ButterChurnState.hasSalt(s.f)); assertEquals(4, ButterChurnState.getSaltQuality(s.f));
         assertEquals(1, e.player.getInventory().getItemInMainHand().getAmount());
         assertEquals(salt.getLineage(), ButterChurnState.getSaltLineage(s.f));
-        handler.onInteract(s.interact()); assertTrue(e.messages.contains("Already added salt."));
+        handler.onInteract(s.interact()); assertTrue(Said.all(e.player).contains("You already added salt"));
         FoodItem spice = e.food("spice", "spice", "Rosemary", 3, 7); spice.setLineage(IngredientLineage.ofExtra("Rosemary"));
         e.hold(e.stack(spice, Material.GREEN_DYE, 1)); handler.onInteract(s.interact());
         assertEquals("Rosemary", ButterChurnState.getSpiceOrigin(s.f)); assertEquals(7, ButterChurnState.getSpiceFreshness(s.f));
         assertEquals(spice.getLineage(), ButterChurnState.getSpiceLineage(s.f));
         assertTrue(e.player.getInventory().getItemInMainHand().getType().isAir());
-        e.hold(e.stack(spice, Material.GREEN_DYE, 2)); handler.onInteract(s.interact()); assertTrue(e.messages.contains("Already added spice."));
+        e.hold(e.stack(spice, Material.GREEN_DYE, 2)); handler.onInteract(s.interact()); assertTrue(Said.all(e.player).contains("You already added spice"));
         ButterChurnState.clearExtras(s.f);
         for (String origin : Arrays.asList(null, "")) {
             e.hold(e.stack(e.food("bad-spice", "spice", origin, 2, 0), Material.GREEN_DYE, 2));
@@ -222,17 +223,17 @@ public class ButterChurnCoverageTest {
         handler.onInteract(s.interact()); assertEquals(0, ButterChurnState.getChurnCount(s.f));
         ItemDisplayMock display = e.display(displayId);
         Transformation initial = display.getTransformation();
-        handler.onInteract(s.interact()); assertEquals(1, ButterChurnState.getChurnCount(s.f)); assertTrue(e.messages.contains("Churn 1/3"));
+        handler.onInteract(s.interact()); assertEquals(1, ButterChurnState.getChurnCount(s.f)); assertTrue(Said.all(e.player).contains("Churning | 1/3"));
         handler.onInteract(s.interact()); assertEquals(1, ButterChurnState.getChurnCount(s.f));
         e.server.getScheduler().performTicks(14);
         assertEquals(initial.getTranslation(), display.getTransformation().getTranslation());
         handler.onBreak(new FurnitureBreakEvent(s.f, e.player));
         ButterChurnState.setChurnCount(s.f, 2); handler.onInteract(s.interact());
-        assertEquals(3, ButterChurnState.getChurnCount(s.f)); assertTrue(e.messages.contains("Butter ready - use a butter plate to collect."));
+        assertEquals(3, ButterChurnState.getChurnCount(s.f)); assertTrue(Said.all(e.player).contains("Butter ready | Use a butter plate to collect it"));
         display.remove(); e.server.getScheduler().performOneTick();
         handler.onBreak(new FurnitureBreakEvent(s.f, e.player));
         ItemDisplayMock replacement = e.display(displayId); handler.onInteract(s.interact());
-        assertTrue(e.messages.contains("Use a butter plate to collect."));
+        Said.times(2, e.player, "Butter ready | Use a butter plate to collect it");
         handler.onBreak(new FurnitureBreakEvent(e.station("other").f, e.player));
     }
 
@@ -246,9 +247,9 @@ public class ButterChurnCoverageTest {
         milk(); s.define("stick");
         Station plate = e.station("plate"); plate.define("butter");
         when(e.manager.getByCarrier(e.player)).thenReturn(plate.f);
-        handler.onInteract(s.interact()); assertTrue(e.messages.getLast().contains("times first"));
+        handler.onInteract(s.interact()); assertTrue(Said.all(e.player).getLast().contains("times first"));
         ButterChurnState.setChurnCount(s.f, 3);
-        e.templates.remove("butter"); handler.onInteract(s.interact()); assertTrue(e.messages.contains("Could not create butter."));
+        e.templates.remove("butter"); handler.onInteract(s.interact()); assertTrue(Said.all(e.player).contains("The butter could not be made."));
         e.templates.put("butter", e.food("butter", "dairy", "Cow", 1, 0));
         e.display(s.id);
         handler.onInteract(s.interact());
@@ -274,7 +275,7 @@ public class ButterChurnCoverageTest {
         e.builder.when(()->ItemBuilder.buildComposedWithQuality(any(),anyInt())).thenReturn(new ItemStack(Material.PAPER));
         handler.onInteract(s.interact());
         assertTrue(s.active.containsKey("input_1")); assertTrue(plate.active.isEmpty());
-        assertEquals("Could not create butter.",e.messages.getLast());
+        assertEquals("The butter could not be made.",Said.all(e.player).getLast());
     }
 
     @Test void collectingOntoAPlateWithoutOutputSlotsCannotConsumeTheMilk() {
@@ -307,7 +308,7 @@ public class ButterChurnCoverageTest {
         e.templates.get("butter").setModel(new FoodModel(new ItemStack(Material.AIR)));
         e.builder.close(); // Exercise the actual model renderer and metadata writer for this invalid config.
         handler.onInteract(s.interact());
-        assertTrue(s.active.containsKey("input_1")); assertEquals(3, ButterChurnState.getChurnCount(s.f)); assertTrue(plate.active.isEmpty()); assertTrue(e.messages.contains("Could not create butter."));
+        assertTrue(s.active.containsKey("input_1")); assertEquals(3, ButterChurnState.getChurnCount(s.f)); assertTrue(plate.active.isEmpty()); assertTrue(Said.all(e.player).contains("The butter could not be made."));
     }
 
     @Test void missingSaltedTrackLeavesTheBatchAvailableForConfigurationRepair() {
@@ -378,7 +379,6 @@ public class ButterChurnCoverageTest {
         public final World world = mock(World.class);
         public final Chunk chunk = mock(Chunk.class);
         public final FurnitureManager manager = mock(FurnitureManager.class);
-        public final List<String> messages = new ArrayList<>();
         public final Map<UUID, Furniture> placed = new LinkedHashMap<>();
         public final Map<String, FoodItem> templates = new HashMap<>();
         public final MockedStatic<ItemCache> cache;
@@ -402,7 +402,6 @@ public class ButterChurnCoverageTest {
             when(Cooking.plugin.getName()).thenReturn("Cooking"); when(Cooking.plugin.namespace()).thenReturn("cooking"); when(Cooking.plugin.isEnabled()).thenReturn(true);
             when(player.getInventory()).thenReturn(server.addPlayer().getInventory());
             when(player.getWorld()).thenReturn(world); when(player.getUniqueId()).thenReturn(UUID.randomUUID());
-            doAnswer(call -> { messages.add(call.getArgument(0)); return null; }).when(player).sendMessage(anyString());
             when(world.getName()).thenReturn("kitchen"); when(world.getUID()).thenReturn(UUID.randomUUID()); when(world.getChunkAt(0, 0)).thenReturn(chunk);
             when(world.getChunkAt(any(Location.class))).thenAnswer(call -> { Location loc = call.getArgument(0); return world.getChunkAt(loc.getBlockX() >> 4, loc.getBlockZ() >> 4); });
             when(manager.getPlacedFurniture()).thenReturn(placed);

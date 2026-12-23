@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.condiment;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -290,8 +291,8 @@ class CondimentCoverageTest {
             assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
             log.getChunk().getPersistentDataContainer().set(key, PersistentDataType.LONG, System.currentTimeMillis() + 30_000L);
             listener.onTap(tap(player, Action.RIGHT_CLICK_BLOCK, log, EquipmentSlot.HAND));
-            assertEquals("§7This log has given its sap. Try again in 3 minutes.", player.nextMessage());
-            assertEquals("§7This log has given its sap. Try again in 1 minute.", player.nextMessage());
+            assertEquals("This log has given its sap, try again in 3 min", Said.next(player));
+            assertEquals("This log has given its sap, try again in 1 min", Said.next(player));
 
             log.getChunk().getPersistentDataContainer().set(key, PersistentDataType.LONG, 0L);
             builder.when(() -> ItemBuilder.buildSingle(parsed.template, null)).thenReturn(null);
@@ -300,7 +301,7 @@ class CondimentCoverageTest {
             listener.onTap(tap(player, Action.RIGHT_CLICK_BLOCK, log, EquipmentSlot.HAND));
             parser.when(() -> FoodParser.parse(anyString())).thenReturn(null);
             listener.onTap(tap(player, Action.RIGHT_CLICK_BLOCK, log, EquipmentSlot.HAND));
-            for (int i = 0; i < 3; i++) assertEquals("§cNo sap can be collected right now.", player.nextMessage());
+            for (int i = 0; i < 3; i++) assertEquals("No sap can be collected right now.", Said.next(player));
             assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
         }
     }

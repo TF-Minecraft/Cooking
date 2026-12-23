@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.cache.FurnitureCache;
 import net.tfminecraft.cooking.cache.ItemCache;
@@ -54,7 +55,7 @@ public final class OvenHandler implements Listener {
         String slotId = OvenState.findNextFillSlot(furniture);
         if (slotId == null) {
             event.setCancelled(true);
-            player.sendMessage("§cThe oven is full of wood.");
+            Texts.send(player, "oven.full");
             return;
         }
 
@@ -76,7 +77,7 @@ public final class OvenHandler implements Listener {
 
         if (!OvenState.hasFuel(furniture)) {
             event.setCancelled(true);
-            player.sendMessage("§cAdd wood before lighting the oven.");
+            Texts.send(player, "oven.no-wood");
             return;
         }
 

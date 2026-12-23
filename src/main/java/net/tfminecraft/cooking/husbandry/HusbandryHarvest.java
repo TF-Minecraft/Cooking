@@ -10,6 +10,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.cooking.api.CookingFoodApi;
 import net.tfminecraft.cooking.utils.InventoryAdder;
@@ -77,13 +78,13 @@ public final class HusbandryHarvest {
         ShearResult readiness = shearReadiness(animal, species, nowMillis);
         if (readiness == ShearResult.IMMATURE) {
             if (player != null) {
-                player.sendMessage("§cThis animal is still growing up.");
+                Texts.send(player, "animals.growing");
             }
             return ShearResult.IMMATURE;
         }
         if (readiness != ShearResult.DONE) {
             if (player != null) {
-                player.sendMessage("§cThis animal is not ready to be sheared.");
+                Texts.send(player, "animals.not-ready-to-shear");
             }
             return ShearResult.COOLDOWN;
         }

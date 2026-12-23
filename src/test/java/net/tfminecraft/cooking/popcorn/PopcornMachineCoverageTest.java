@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.popcorn;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -406,36 +407,36 @@ class PopcornMachineCoverageTest {
         Machine m = new Machine();
         m.click(corn(4, 20));
         assertEquals(19, player.getInventory().getItemInMainHand().getAmount(), "one corn per click");
-        assertNull(player.nextMessage(), "silently");
+        assertNull(Said.next(player), "silently");
         assertEquals(Stage.LOADING, m.stage());
         assertEquals("ia.tfmc_cooking:popcorn_machine_kettle_loaded", m.model("kettle"));
         for (int i = 2; i <= 16; i++) m.click();
         assertEquals(4, player.getInventory().getItemInMainHand().getAmount());
         m.click(corn(4, 1));
-        assertEquals("§cIt's full: it takes 16 corn.", player.nextMessage());
+        assertEquals("It's full, it takes 16 corn", Said.next(player));
         assertEquals(1, player.getInventory().getItemInMainHand().getAmount(), "nothing taken when it's full");
         assertEquals(1, PopcornMachineState.input(m.furniture).size(), "sixteen clicks of the same corn make one stack");
 
         m.click(salt(3));
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
         assertNotNull(m.models.get("topping_1"));
         m.click();
-        assertEquals("§cIt already has salt.", player.nextMessage());
+        assertEquals("It already has salt", Said.next(player));
         m.click(caramel());
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         assertNotNull(m.models.get("topping_2"));
         m.click(piece("sweetener_1", "sweetener", "Sugar", 3, 1));
-        assertEquals("§cIt already has 2 toppings.", player.nextMessage());
+        assertEquals("It already has 2 toppings", Said.next(player));
 
         m.click(new ItemStack(Material.STONE));
-        assertEquals("§cOnly corn and caramel, sugar, butter, salt, honey, cinnamon or vanilla go in.", player.nextMessage());
+        assertEquals("Only corn and caramel, sugar, butter, salt, honey, cinnamon or vanilla go in", Said.next(player));
 
         ItemStack rotten = corn(5, 1);
         FoodItem food = FoodItem.fromItem(rotten);
         food.getTagTrack("freshness").setValue(200000);
         m.click(ItemBuilder.stamp(rotten, food, "Corn"));
-        assertEquals("§cThat corn has gone off.", player.nextMessage());
+        assertEquals("That corn has gone off", Said.next(player));
 
         Machine elsewhere = new Machine("juicer");
         FurnitureInteractEvent ignored = elsewhere.click();
@@ -447,11 +448,11 @@ class PopcornMachineCoverageTest {
         Machine m = new Machine();
         FurnitureInteractEvent e = m.click(null);
         assertTrue(e.isCancelled());
-        assertNull(player.nextMessage(), "an empty machine does nothing, silently");
+        assertNull(Said.next(player), "an empty machine does nothing, silently");
         assertEquals(Stage.EMPTY, m.stage());
         try (TestCharacters characters = new TestCharacters(MockBukkit.createMockPlugin("CharacterProvider"))) {
             m.fill(3, 2);
-            assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
+            assertEquals("You need an active character to do that", Said.next(player));
             assertEquals(Stage.EMPTY, m.stage());
         }
     }
@@ -470,7 +471,7 @@ class PopcornMachineCoverageTest {
         assertEquals(Stage.RUNNING, m.stage());
         assertTrue(PopcornAnimation.isRunning(m.furniture));
         m.click();
-        assertEquals("§7It's still popping.", lastMessage());
+        assertEquals("It's still popping", lastMessage());
 
         server.getScheduler().performTicks(100);
         verify(kettle, atLeastOnce()).setTransformation(any());
@@ -503,7 +504,7 @@ class PopcornMachineCoverageTest {
         Machine m = new Machine();
         m.fill(3, 4);
         m.click(piece("honey", "sweetener", "Honey", 4, 2));
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         assertEquals(1, player.getInventory().getItemInMainHand().getAmount(), "one honey used");
         assertTrue(java.util.Arrays.stream(player.getInventory().getContents())
                 .anyMatch(stack -> "v.glass_bottle".equals(marker(stack))), "the bottle comes back");
@@ -638,7 +639,7 @@ class PopcornMachineCoverageTest {
             Machine b = new Machine(id);
             b.fill(3, 1);
             b.click(null);
-            assertEquals("§cThis machine can't make anything: check its output in popcorn-machines.yml.", lastMessage());
+            assertEquals("This machine can't make anything: check its output in popcorn-machines.yml.", lastMessage());
             assertEquals(Stage.LOADING, b.stage());
         }
 
@@ -708,7 +709,7 @@ class PopcornMachineCoverageTest {
 
     private String lastMessage() {
         String last = null;
-        for (String message = player.nextMessage(); message != null; message = player.nextMessage()) last = message;
+        for (String message = Said.next(player); message != null; message = Said.next(player)) last = message;
         return last;
     }
 }
