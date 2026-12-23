@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipService.Result.*;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.nio.file.Path;
 import java.util.*;
 import net.tfminecraft.tlibs.character.CharacterRef;
@@ -52,7 +53,7 @@ class HusbandryGuildTest {
 
     String confirmation(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
         String line;
-        while ((line = player.nextMessage()) != null) {
+        while ((line = Said.next(player)) != null) {
             var match = java.util.regex.Pattern.compile("/animals confirm ([a-f0-9]{8})").matcher(line);
             if (match.find()) return match.group(1);
         }
@@ -97,7 +98,7 @@ class HusbandryGuildTest {
 
     void accept(org.mockbukkit.mockbukkit.entity.PlayerMock player) {
         String line;
-        while ((line = player.nextMessage()) != null) {
+        while ((line = Said.next(player)) != null) {
             var match = java.util.regex.Pattern.compile("/animals accept ([a-f0-9]{8})").matcher(line);
             if (match.find()) {
                 command(player, "accept", "wrong");

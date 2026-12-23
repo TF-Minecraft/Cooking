@@ -2,7 +2,8 @@ package net.tfminecraft.cooking.nutrition;
 
 import org.bukkit.entity.Player;
 
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.rpcharacters.objects.RPCharacter;
 
 public final class DietTierService {
@@ -42,15 +43,11 @@ public final class DietTierService {
         }
 
         character.setLastDietTierId(current.getId());
-        player.sendMessage(
-                StringFormatter.formatHex("#d4ad77Your diet is now ")
-                + StringFormatter.formatHex(current.getLabel()));
+        Texts.send(player, "eating.diet", Arg.trusted("diet", current.getLabel()));
         if (context.isCurrent() && NutritionConfig.varietyEnabled() && variety != null) {
             DietTierDefinition varietyTier = NutritionConfig.resolveTierPercent(variety.progressPercent());
-            player.sendMessage(
-                    StringFormatter.formatHex("#d4ad77Variety: ")
-                    + StringFormatter.formatHex(varietyTier.getLabel())
-                    + StringFormatter.formatHex("#d4ad77 (" + variety.penaltyPercent() + "% nutrition penalty)"));
+            Texts.send(player, "eating.variety", Arg.trusted("variety", varietyTier.getLabel()),
+                    Arg.text("penalty", variety.penaltyPercent()));
         }
     }
 }

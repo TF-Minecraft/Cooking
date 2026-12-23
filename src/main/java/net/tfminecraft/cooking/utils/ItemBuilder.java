@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.utils;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.cooking.item.CookingPathHandler;
 import net.tfminecraft.cooking.item.FoodItem;
 import net.tfminecraft.cooking.item.IngredientLineageCodec;
@@ -394,7 +395,7 @@ public class ItemBuilder {
     public static void buildFromString(Player p, String string, ItemStack base) {
         FoodParser.Result parsed = FoodParser.parse(CookingPathHandler.stripPrefix(string));
         if (parsed == null || parsed.template == null) {
-            p.sendMessage("§cInvalid item string!");
+            Texts.send(p, "command.item-invalid");
             return;
         }
 
@@ -408,7 +409,7 @@ public class ItemBuilder {
             stacks = buildWithOriginQuality(p, template, unique, base);
         }
         if (stacks.isEmpty()) {
-            p.sendMessage("§cInvalid item string!");
+            Texts.send(p, "command.item-invalid");
             return;
         }
         boolean sound = true;

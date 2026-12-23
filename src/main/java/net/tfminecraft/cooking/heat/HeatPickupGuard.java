@@ -5,6 +5,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.interactiblefurniture.events.FurnitureInteractEvent;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.interactiblefurniture.furniture.FurnitureType;
@@ -23,7 +24,7 @@ public final class HeatPickupGuard implements Listener {
         }
 
         event.setCancelled(true);
-        event.getPlayer().sendMessage("§cRemove the piece above before picking this up.");
+        Texts.send(event.getPlayer(), "station.piece-above");
     }
 
     private static boolean wouldAttemptPickup(Player player, Furniture furniture) {

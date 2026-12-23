@@ -1,5 +1,6 @@
 package net.tfminecraft.cooking.item;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import net.tfminecraft.cooking.utils.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,14 +79,14 @@ class NamingRulesCoverageTest {
         assertFalse(StationAddonRules.hasDuplicateOrigin(slots, garnish));
         assertFalse(StationAddonRules.canAcceptAddon(slots,null,player)); assertFalse(StationAddonRules.canAcceptAddon(slots,sugar,player));
         assertTrue(StationAddonRules.canAcceptAddon(slots,garnish,player)); assertEquals(StationAddonRules.AddonProfile.NONE,StationAddonRules.classifyAddons(slots));
-        slots.put("first",garnish); assertFalse(StationAddonRules.canAcceptAddon(slots,garnish,player)); verify(player).sendMessage("§cThat ingredient is already in there.");
+        slots.put("first",garnish); assertFalse(StationAddonRules.canAcceptAddon(slots,garnish,player)); Said.times(1, player, "That ingredient is already in there");
         assertEquals(StationAddonRules.AddonProfile.SINGLE,StationAddonRules.classifyAddons(slots));
         slots.put("second",spice); assertEquals(StationAddonRules.AddonProfile.ROUNDED,StationAddonRules.classifyAddons(slots));
-        assertFalse(StationAddonRules.canAcceptAddon(slots,food("herb","garnish","Parsley"),player)); verify(player).sendMessage("§cYou can't add more garnish or spice.");
+        assertFalse(StationAddonRules.canAcceptAddon(slots,food("herb","garnish","Parsley"),player)); Said.times(1, player, "You can't add more garnish or spice");
         slots.put("second",food("herb","garnish",null)); assertEquals(StationAddonRules.AddonProfile.AROMATIC,StationAddonRules.classifyAddons(slots));
         assertFalse(StationAddonRules.hasDuplicateOrigin(slots,sugar)); sugar.setOrigin(" "); assertFalse(StationAddonRules.hasDuplicateOrigin(slots,sugar));
         assertTrue(StationAddonRules.canAcceptSweetener(slots,sugar,player)); slots.put("sugar",sugar);
-        assertFalse(StationAddonRules.canAcceptSweetener(slots,sugar,player)); verify(player).sendMessage("§cSugar is already in the pan.");
+        assertFalse(StationAddonRules.canAcceptSweetener(slots,sugar,player)); Said.times(1, player, "Sugar is already in the pan");
         assertFalse(StationAddonRules.canAcceptSweetener(slots,null,player)); assertFalse(StationAddonRules.canAcceptSweetener(slots,garnish,player));
         assertFalse(StationAddonRules.hasValuable(null)); assertFalse(StationAddonRules.hasValuable(slots));
         MemoryConfiguration valuable=new MemoryConfiguration(); valuable.set("valuable",true); slots.put("valuable",new FoodItem("valuable",valuable)); assertTrue(StationAddonRules.hasValuable(slots));

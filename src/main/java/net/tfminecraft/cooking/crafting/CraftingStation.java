@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.cooking.carve.CarvableRoastUtils;
 import net.tfminecraft.cooking.events.DishCookedEvent;
@@ -214,7 +215,7 @@ public class CraftingStation {
     public void removeItem(FurnitureSlotItemTakeEvent e) {
         if (pours() && isFillInput(e.getItem())) {
             e.setCancelled(true);
-            e.getPlayer().sendMessage("§7What's poured in can't go back into its container. Add more and press the handle.");
+            Texts.send(e.getPlayer(), "station.poured-in");
             return;
         }
         slots.remove(e.getSlot().getId());

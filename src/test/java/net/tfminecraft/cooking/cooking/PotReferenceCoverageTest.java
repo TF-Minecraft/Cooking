@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectOutputStream;
 import java.util.Base64;
@@ -357,8 +358,7 @@ class PotReferenceCoverageTest {
         verify(ingredient, never()).clearModel();
         verify(env.active.get("liquid"), never()).applyDisplayData(any());
         verify(env.player, never()).swingMainHand();
-        verify(env.player).sendMessage(argThat((String message) ->
-                message != null && message.toLowerCase(java.util.Locale.ROOT).contains("soup")));
+        assertTrue(Said.all(env.player).toString().contains("soup"));
     }
 
     @ParameterizedTest

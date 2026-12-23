@@ -1,46 +1,23 @@
 package net.tfminecraft.cooking.husbandry;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
-import net.tfminecraft.cooking.Cooking;
-import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.YamlConfiguration;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 
+/** The {@code animals} texts that need the guild records. */
 final class HusbandryMessages {
     private HusbandryMessages() {}
-    private static YamlConfiguration messages;
 
-    static String text(String key, Object... args) {
-        if (messages == null) {
-            var plugin = Cooking.plugin;
-            try (var reader = new InputStreamReader(HusbandryMessages.class.getResourceAsStream("/messages.yml"), StandardCharsets.UTF_8)) {
-                messages = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "messages.yml"));
-                messages.setDefaults(YamlConfiguration.loadConfiguration(reader));
-            } catch (IOException ex) { throw new UncheckedIOException(ex); }
-        }
-        return messages.getString("animals." + key).formatted(args);
-    }
-
-    static void send(CommandSender sender, String key, Object... args) {
-        int colour = switch (key) {
-            case "changed", "confirm", "overflow", "offer", "shared" -> 0xD6CF69;
-            case "done" -> 0x87D65C;
-            case "denied", "unavailable", "full", "relink" -> 0xE8706A;
-            default -> 0xAAAAAA;
-        };
-        sender.sendMessage(Component.text(text(key, args), TextColor.color(colour)));
-    }
-
-    static String asset(HusbandryProperty.Asset asset, HusbandryGuilds directory) {
+    static Message asset(HusbandryProperty.Asset asset, HusbandryGuilds directory) {
         var g = directory == null ? null : directory.guilds.get(asset.guild());
-        return text("asset", g == null ? asset.guild() : g.name(), HusbandryIdentity.name(asset.claimant()));
+        return Texts.get("animals.asset", Arg.text("guild", g == null ? asset.guild() : g.name()),
+                Arg.text("character", HusbandryIdentity.name(asset.claimant())));
     }
 
     static void usage(org.bukkit.entity.Player player, HusbandryRepository repo) {
-        send(player, "personal", repo.countForPlayer(player.getUniqueId()), HusbandryConfig.maxAnimals());
+        Texts.send(player, "animals.personal", Arg.text("count", repo.countForPlayer(player.getUniqueId())),
+                Arg.text("max", HusbandryConfig.maxAnimals()));
         guildUsage(player, repo);
     }
 
@@ -48,8 +25,9 @@ final class HusbandryMessages {
         var directory = HusbandryGuilds.get(false);
         var ref = HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
         if (ref == null) return;
-        if (directory == null || !directory.available(ref)) { send(player, "unavailable"); return; }
+        if (directory == null || !directory.available(ref)) { Texts.send(player, "animals.unavailable"); return; }
         var g = directory.of(ref);
-        if (g != null) send(player, "capacity", g.name(), repo.property.usage(directory, g.id()), g.cap());
+        if (g != null) Texts.send(player, "animals.capacity", Arg.text("guild", g.name()),
+                Arg.text("count", repo.property.usage(directory, g.id())), Arg.text("max", g.cap()));
     }
 }

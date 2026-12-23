@@ -18,6 +18,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Transformation;
 import org.joml.Vector3f;
 
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.Cooking;
@@ -80,7 +82,7 @@ public final class ButterChurnHandler implements Listener {
         }
         if (furniture.hasActiveSlot(MILK_SLOT)) {
             event.setCancelled(true);
-            player.sendMessage("The churn already has milk.");
+            Texts.send(player, "churn.has-milk");
             return;
         }
 
@@ -211,7 +213,7 @@ public final class ButterChurnHandler implements Listener {
 
         int count = ButterChurnState.getChurnCount(furniture);
         if (count >= required) {
-            player.sendMessage("Use a butter plate to collect.");
+            Texts.send(player, "churn.ready");
             return;
         }
 
@@ -223,9 +225,9 @@ public final class ButterChurnHandler implements Listener {
         markDirty(furniture);
 
         if (count >= required) {
-            player.sendMessage("Butter ready - use a butter plate to collect.");
+            Texts.send(player, "churn.ready");
         } else {
-            player.sendMessage("Churn " + count + "/" + required);
+            Texts.send(player, "churn.working", Arg.text("count", count), Arg.text("required", required));
         }
     }
 
@@ -234,13 +236,13 @@ public final class ButterChurnHandler implements Listener {
         for (SlotDefinition def : plate.getType().getSlots().values()) {
             if (plate.getActiveSlot(def.getId()).map(PlacedSlot::getCurrentItem)
                     .filter(item -> !item.getType().isAir()).isPresent()) {
-                player.sendMessage("Empty the butter plate first.");
+                Texts.send(player, "churn.plate-not-empty");
                 return;
             }
         }
         int count = ButterChurnState.getChurnCount(churn);
         if (count < required) {
-            player.sendMessage("Churn the milk " + required + " times first (" + count + "/" + required + ")");
+            Texts.send(player, "churn.not-finished", Arg.text("count", count), Arg.text("required", required));
             return;
         }
 
@@ -260,13 +262,13 @@ public final class ButterChurnHandler implements Listener {
                 ButterChurnState.getSaltLineage(churn),
                 ButterChurnState.getSpiceLineage(churn));
         if (butter == null) {
-            player.sendMessage("Could not create butter.");
+            Texts.send(player, "churn.not-created");
             return;
         }
 
         FoodItem butterItem = FoodItem.fromItem(butter);
         if (butterItem == null) {
-            player.sendMessage("Could not create butter.");
+            Texts.send(player, "churn.not-created");
             return;
         }
         ItemStack display = ItemUpdater.applyItemUpdate(butter.clone(), butterItem, plate.getId());
@@ -293,7 +295,7 @@ public final class ButterChurnHandler implements Listener {
             return false;
         }
         if (ButterChurnState.hasSalt(furniture)) {
-            player.sendMessage("Already added salt.");
+            Texts.send(player, "churn.has-salt");
             return true;
         }
 
@@ -304,7 +306,7 @@ public final class ButterChurnHandler implements Listener {
         consumeOne(player, hand);
         markDirty(furniture);
         furniture.getLoc().getWorld().playSound(furniture.getLoc(), Sound.ENTITY_ITEM_FRAME_ADD_ITEM, 1f, 1.2f);
-        player.sendMessage("Added salt.");
+        Texts.send(player, "churn.salt-added");
         return true;
     }
 
@@ -313,7 +315,7 @@ public final class ButterChurnHandler implements Listener {
             return false;
         }
         if (ButterChurnState.hasSpice(furniture)) {
-            player.sendMessage("Already added spice.");
+            Texts.send(player, "churn.has-spice");
             return true;
         }
 
@@ -331,7 +333,7 @@ public final class ButterChurnHandler implements Listener {
         consumeOne(player, hand);
         markDirty(furniture);
         furniture.getLoc().getWorld().playSound(furniture.getLoc(), Sound.ENTITY_ITEM_FRAME_ADD_ITEM, 1f, 1f);
-        player.sendMessage("Added " + spice.getOrigin() + ".");
+        Texts.send(player, "churn.spice-added", Arg.text("spice", spice.getOrigin()));
         return true;
     }
 

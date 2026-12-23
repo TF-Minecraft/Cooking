@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryInspectListener implements Listener {
 
@@ -54,7 +55,7 @@ public final class HusbandryInspectListener implements Listener {
             PlayerInteractEntityEvent event) {
         event.setCancelled(true);
         if (!canView(player, animal)) {
-            player.sendMessage("§cThis is not your animal.");
+            Texts.send(player, "animals.not-yours");
             return;
         }
         HusbandryMounts.applyStats(living, animal);
@@ -100,9 +101,9 @@ public final class HusbandryInspectListener implements Listener {
         HusbandryOwnershipService.Result result = HusbandryOwnershipService.removeSelf(player, stored.get());
         player.closeInventory();
         if (result == HusbandryOwnershipService.Result.OK) {
-            player.sendMessage("§aYou no longer own this animal.");
+            Texts.send(player, "animals.removed");
         } else {
-            player.sendMessage("§cCould not remove ownership.");
+            Texts.send(player, "animals.not-removed");
         }
     }
 

@@ -10,6 +10,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import net.tfminecraft.cooking.Texts;
 
 public final class HusbandryNeuterListener implements Listener {
 
@@ -34,23 +35,23 @@ public final class HusbandryNeuterListener implements Listener {
         }
         Optional<HusbandryAnimal> stored = HusbandryEntities.lookup(living.getUniqueId());
         if (stored.isEmpty()) {
-            player.sendMessage("§cThis animal cannot be neutered.");
+            Texts.send(player, "animals.not-neuterable");
             return;
         }
         if (!HusbandryOwnershipService.canManage(player, living.getUniqueId())
                 && !HusbandryOwnershipService.isStaff(player)) {
-            player.sendMessage("§cThis is not your animal.");
+            Texts.send(player, "animals.not-yours");
             return;
         }
         HusbandryAnimal animal = stored.get();
         if (animal.neutered()) {
-            player.sendMessage("§eThis animal is already neutered.");
+            Texts.send(player, "animals.already-neutered");
             return;
         }
         animal.setNeutered(true);
         repository.upsertAnimal(animal);
         HusbandryItems.useFromMainHand(player);
         HusbandryFx.playCare(living);
-        player.sendMessage("§aNeutered.");
+        Texts.send(player, "animals.neutered");
     }
 }

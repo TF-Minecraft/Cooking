@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -170,7 +171,7 @@ class CraftingManagerCoverageTest {
         var cold = env.addEvent("content", env.stack(roast(), Material.BEEF, 1));
         manager.furnitureInteract(cold);
         assertTrue(cold.isCancelled());
-        verify(env.player).sendMessage("§cLight the campfire under the fire pit first.");
+        Said.times(1, env.player, "Light the campfire under the fire pit first");
         env.heated = true;
         var plain = env.addEvent("content", new ItemStack(Material.STONE));
         manager.furnitureInteract(plain);
@@ -178,7 +179,7 @@ class CraftingManagerCoverageTest {
         var unsupported = env.addEvent("content", env.raw(1));
         manager.furnitureInteract(unsupported);
         assertTrue(unsupported.isCancelled());
-        verify(env.player, times(2)).sendMessage("§cOnly whole roasts can be cooked on a fire pit.");
+        Said.times(2, env.player, "Only whole roasts can be cooked on a fire pit");
         var accepted = env.addEvent("content", env.stack(roast(), Material.BEEF, 1));
         manager.furnitureInteract(accepted);
         assertFalse(accepted.isCancelled());
@@ -274,7 +275,7 @@ class CraftingManagerCoverageTest {
         env.player.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
         env.heated = false;
         manager.furnitureInteract(env.interact("turner"));
-        verify(env.player).sendMessage("§cLight the campfire under the fire pit first.");
+        Said.times(1, env.player, "Light the campfire under the fire pit first");
         assertEquals(0, roast.getCookData().getCurrentTime());
         env.updater.verifyNoInteractions();
     }

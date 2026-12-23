@@ -10,14 +10,15 @@ import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
+import net.tfminecraft.cooking.Texts;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 
 public final class HusbandryRoster {
 
     private HusbandryRoster() {}
 
-    public static List<Component> render(
+    public static List<Message> render(
             String ownerName,
             boolean self,
             List<HusbandryOwned> owned,
@@ -26,7 +27,7 @@ public final class HusbandryRoster {
         return render(ownerName, self, owned, maxAnimals, nowMillis, uuid -> false);
     }
 
-    public static List<Component> render(
+    public static List<Message> render(
             String ownerName,
             boolean self,
             List<HusbandryOwned> owned,
@@ -34,20 +35,17 @@ public final class HusbandryRoster {
             long nowMillis,
             Predicate<UUID> missing) {
         List<HusbandryOwned> rows = owned == null ? List.of() : owned;
-        int shown = rows.size();
-        int cap = Math.max(1, maxAnimals);
-        String shownName = plain(ownerName);
-        String title = self || shownName.isEmpty() ? "Your animals" : shownName + "'s animals";
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.text(title + " ", NamedTextColor.GOLD)
-                .append(Component.text("(" + shown + "/" + cap + ")", NamedTextColor.GRAY)));
+        Arg count = Arg.text("count", rows.size());
+        Arg player = Arg.text("player", plain(ownerName));
+        List<Message> lines = new ArrayList<>();
+        lines.add(self ? Texts.get("roster.own-title", count)
+                : Texts.get("roster.title", player, count, Arg.text("max", Math.max(1, maxAnimals))));
         if (rows.isEmpty()) {
             if (self) {
-                lines.add(Component.text("You do not own any animals yet.", NamedTextColor.GRAY));
-                lines.add(Component.text("Claim one with a named Ownership Token.", NamedTextColor.GRAY));
+                lines.add(Texts.get("roster.none"));
+                lines.add(Texts.get("roster.how-to-claim"));
             } else {
-                String who = shownName.isEmpty() ? "That player" : shownName;
-                lines.add(Component.text(who + " does not own any animals.", NamedTextColor.GRAY));
+                lines.add(Texts.get("roster.none-other", player));
             }
             return lines;
         }
@@ -91,66 +89,64 @@ public final class HusbandryRoster {
         return speciesLabel(owned.animal().type());
     }
 
-    private static Component line(HusbandryOwned owned, long nowMillis, boolean missing) {
+    private static Message line(HusbandryOwned owned, long nowMillis, boolean missing) {
         HusbandryAnimal animal = owned.animal();
         String species = speciesLabel(animal.type());
         String name = plain(animal.name());
         boolean named = !name.isEmpty() && !name.equalsIgnoreCase(species);
-        Component row = Component.text("• ", NamedTextColor.GOLD)
-                .append(Component.text(named ? name : species, NamedTextColor.WHITE));
+        List<Component> details = new ArrayList<>();
         if (named) {
-            row = row.append(sep()).append(Component.text(species, NamedTextColor.GRAY));
+            details.add(part("roster.species", Arg.text("species", species)));
         }
         if ("coowner".equals(owned.role())) {
-            row = row.append(sep()).append(Component.text("Co-owner", NamedTextColor.GRAY));
+            details.add(part("roster.co-owner"));
         }
         if (!HusbandryGrowth.isMature(animal, nowMillis)) {
-            row = row.append(sep()).append(Component.text("Growing", NamedTextColor.GRAY));
+            details.add(part("roster.growing"));
         }
-        row = row.append(sep()).append(status(animal));
+        details.add(status(animal));
         if (missing) {
-            row = row.append(sep()).append(Component.text("Missing", NamedTextColor.RED)
-                    .hoverEvent(HoverEvent.showText(Component.text(
-                            "Not found in any saved chunk when the server started."))));
-            if (!animal.hasLocation()) {
-                return row;
-            }
-            return row.append(sep()).append(Component.text("last seen ", NamedTextColor.GRAY)).append(place(animal));
+            details.add(part("roster.missing").hoverEvent(HoverEvent.showText(part("roster.missing-hover"))));
         }
-        return row.append(sep()).append(place(animal));
+        if (!missing) {
+            details.add(place(animal));
+        } else if (animal.hasLocation()) {
+            details.add(part("roster.last-seen", Arg.component("place", place(animal))));
+        }
+        Component separator = part("roster.separator");
+        Component row = Component.empty();
+        for (Component detail : details) {
+            row = row.append(separator).append(detail);
+        }
+        return Texts.get("roster.row", Arg.text("animal", named ? name : species), Arg.component("details", row));
+    }
+
+    private static Component part(String key, Arg... args) {
+        return Texts.get(key, args).component();
     }
 
     private static Component status(HusbandryAnimal animal) {
         boolean hungry = animal.hungrySince() != null;
         boolean dirty = animal.dirtySince() != null;
         if (hungry && dirty) {
-            return Component.text("Hungry, Dirty", NamedTextColor.RED);
+            return part("roster.hungry-dirty");
         }
         if (hungry) {
-            return Component.text("Hungry", NamedTextColor.GOLD);
+            return part("roster.hungry");
         }
-        if (dirty) {
-            return Component.text("Dirty", NamedTextColor.YELLOW);
-        }
-        return Component.text("Happy", NamedTextColor.GREEN);
+        return part(dirty ? "roster.dirty" : "roster.happy");
     }
 
     private static Component place(HusbandryAnimal animal) {
         if (!animal.hasLocation()) {
-            return Component.text("location not recorded yet", NamedTextColor.GRAY)
-                    .decorate(TextDecoration.ITALIC);
+            return part("roster.no-place");
         }
-        String coords = animal.x() + ", " + animal.y() + ", " + animal.z();
-        String copy = animal.world() + " " + coords;
-        return Component.text(animal.world(), NamedTextColor.GRAY)
-                .append(Component.space())
-                .append(Component.text(coords, NamedTextColor.WHITE)
-                        .clickEvent(ClickEvent.copyToClipboard(copy))
-                        .hoverEvent(HoverEvent.showText(Component.text("Click to copy coordinates"))));
-    }
-
-    private static Component sep() {
-        return Component.text(" · ", NamedTextColor.DARK_GRAY);
+        String copy = animal.world() + " " + animal.x() + ", " + animal.y() + ", " + animal.z();
+        Component coordinates = part("roster.coordinates",
+                Arg.text("x", animal.x()), Arg.text("y", animal.y()), Arg.text("z", animal.z()))
+                .clickEvent(ClickEvent.copyToClipboard(copy))
+                .hoverEvent(HoverEvent.showText(part("roster.coordinates-hover")));
+        return part("roster.place", Arg.text("world", animal.world()), Arg.component("coordinates", coordinates));
     }
 
     static String plain(String value) {

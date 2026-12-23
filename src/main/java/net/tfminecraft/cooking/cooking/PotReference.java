@@ -21,6 +21,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
@@ -220,7 +221,7 @@ public class PotReference extends CookingReference {
 
         ItemStack output = ItemBuilder.buildSingleWithQuality(soup, ladle, quality);
         if (output == null) {
-            p.sendMessage("§cThis soup cannot be served right now.");
+            Texts.send(p, "pot.not-served");
             return;
         }
 
@@ -291,7 +292,7 @@ public class PotReference extends CookingReference {
 
     public boolean canAdd(Player p, ItemStack i) {
         if(!isBoiling()) {
-            p.sendMessage("§cWater isn't boiling yet...");
+            Texts.send(p, "pot.not-boiling");
             return false;
         }
         if (!secondaries.containsKey("liquid")) return false;
@@ -306,11 +307,11 @@ public class PotReference extends CookingReference {
 
         if (extraSlotKey(cat) != null) {
             if (!isSoup()) {
-                if (p != null) p.sendMessage("§cMash the pot into soup first.");
+                if (p != null) Texts.send(p, "pot.not-mashed");
                 return false;
             }
             if (hasSlot(cat)) {
-                if (p != null) p.sendMessage("§cThat is already in the pot.");
+                if (p != null) Texts.send(p, "pot.has-ingredient");
                 return false;
             }
             return true;
@@ -321,7 +322,7 @@ public class PotReference extends CookingReference {
         CookData data = fi.getCookData();
         if(!data.hasMethod(method)) return false;
         if (mainCount() >= MAX_MAINS) {
-            if (p != null) p.sendMessage("§cThe pot is full.");
+            if (p != null) Texts.send(p, "pot.full");
             return false;
         }
         return true;
@@ -419,7 +420,7 @@ public class PotReference extends CookingReference {
         }
         if (!secondaries.containsKey("liquid")) {
             if (isWrongPotWaterSource(item)) {
-                p.sendMessage("Use a water bucket to fill the pot.");
+                Texts.send(p, "pot.needs-bucket");
                 return;
             }
             if (ItemCache.isPotWaterInput(item)) {

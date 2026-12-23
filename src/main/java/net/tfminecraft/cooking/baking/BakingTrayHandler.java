@@ -8,6 +8,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.cooking.item.FoodItem;
@@ -36,7 +37,7 @@ public final class BakingTrayHandler implements Listener {
         if (furniture.isAttached()) {
             if (!emptyHand && matchesFillInput(recipe, hand)) {
                 event.setCancelled(true);
-                player.sendMessage("§cRemove the tray from the oven before adding dough.");
+                Texts.send(player, "baking.tray-in-oven");
                 return;
             }
             if (emptyHand) {
@@ -81,7 +82,7 @@ public final class BakingTrayHandler implements Listener {
         String moldId = BakingTraySlots.findFillableMold(furniture, recipe, preferredMold);
         if (moldId == null) {
             event.setCancelled(true);
-            player.sendMessage("§cThe tray molds are full.");
+            Texts.send(player, "baking.molds-full");
             return;
         }
 
@@ -89,14 +90,14 @@ public final class BakingTrayHandler implements Listener {
         FoodItem doughItem = FoodItem.fromItem(hand);
         if (doughItem == null) {
             event.setCancelled(true);
-            player.sendMessage("§cFailed to read dough from hand.");
+            Texts.send(player, "baking.dough-unreadable");
             return;
         }
 
         FoodItem loafItem = BakingTrayTransform.doughToLoaf(doughItem, fill);
         if (loafItem == null) {
             event.setCancelled(true);
-            player.sendMessage("§cFailed to create bread from recipe.");
+            Texts.send(player, "baking.not-created");
             return;
         }
 
@@ -104,7 +105,7 @@ public final class BakingTrayHandler implements Listener {
         ItemStack loaf = ItemBuilder.buildComposedWithQuality(loafItem, quality);
         if (loaf == null || FoodItem.fromItem(loaf) == null) {
             event.setCancelled(true);
-            player.sendMessage("§cFailed to create bread from recipe.");
+            Texts.send(player, "baking.not-created");
             return;
         }
 
@@ -129,7 +130,7 @@ public final class BakingTrayHandler implements Listener {
         String slotId = BakingTraySlots.findClosestEmptySlot(furniture, recipe, event.getClickPoint());
         if (slotId == null) {
             event.setCancelled(true);
-            player.sendMessage("§cThe tray is full.");
+            Texts.send(player, "baking.tray-full");
             return;
         }
 

@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.utils;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.cooking.testsupport.Said;
 import java.util.UUID;
 import net.tfminecraft.cooking.testsupport.TestCharacters;
 import net.tfminecraft.tlibs.character.CharacterSession;
@@ -44,27 +45,27 @@ class PlayerActionContextTest {
         assertNull(PlayerActionContext.captureOrRefuse(null));
         assertNull(PlayerActionContext.captureOrRefuse(player));
         assertNull(PlayerActionContext.captureOrRefuse(player));
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
-        assertNull(player.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(player));
+        assertNull(Said.next(player));
         server.getScheduler().performTicks(59);
         assertNull(PlayerActionContext.captureOrRefuse(player));
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         server.getScheduler().performOneTick();
         assertNull(PlayerActionContext.captureOrRefuse(player));
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, player.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(player));
         server.getPlayerList().disconnectPlayer(player);
         PlayerMock rejoined=new PlayerMock(server,player.getName(),player.getUniqueId());
         server.addPlayer(rejoined);
         assertNull(PlayerActionContext.captureOrRefuse(rejoined));
-        assertEquals(PlayerActionContext.NO_CHARACTER_MESSAGE, rejoined.nextMessage());
+        assertEquals("You need an active character to do that", Said.next(rejoined));
         player=rejoined;
 
         characters.activate(player,UUID.randomUUID());
         assertNotNull(PlayerActionContext.captureOrRefuse(player));
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
         characters.close();
         assertNotNull(PlayerActionContext.captureOrRefuse(player));
-        assertNull(player.nextMessage());
+        assertNull(Said.next(player));
     }
 
     @Test void expiredRefusalsAreForgottenWhenAnotherPlayerIsRefused() throws Exception {
