@@ -85,19 +85,22 @@ public final class HusbandryBreedListener implements Listener {
         }
 
         persistBaby(child, mother, father, event.getBredWith());
-        scheduleMountStats(child);
+        scheduleBirth(child, event.getBreeder());
     }
 
-    private static void scheduleMountStats(LivingEntity child) {
-        if (!HusbandryMounts.isMount(child)) {
-            return;
-        }
+    /** The child joins the world after the event, and only if no other plugin cancels it. */
+    private static void scheduleBirth(LivingEntity child, LivingEntity breeder) {
         org.bukkit.Bukkit.getScheduler().runTaskLater(net.tfminecraft.cooking.Cooking.plugin, () -> {
             if (child == null || !child.isValid()) {
                 return;
             }
-            HusbandryEntities.lookup(child.getUniqueId()).ifPresent(baby ->
-                    HusbandryMounts.applyStats(child, baby));
+            if (HusbandryMounts.isMount(child)) {
+                HusbandryEntities.lookup(child.getUniqueId()).ifPresent(baby ->
+                        HusbandryMounts.applyStats(child, baby));
+            }
+            if (breeder instanceof Player player) {
+                HusbandryClaimHint.born(player, child);
+            }
         }, 1L);
     }
 

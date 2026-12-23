@@ -159,6 +159,30 @@ class HusbandryListenersCoverageTest {
         breeding.onBreed(breed(calf, mother, father, player)); assertEquals("Retained", repository.getAnimal(calf.getUniqueId()).orElseThrow().name());
     }
 
+    @Test void aBreederIsToldOncePerHerdToClaimNewbornsTheCleanupWouldRemove() throws Exception {
+        config.set("remove-unowned", List.of("COW", "HORSE", "LLAMA")); config.set("species.LLAMA.milk", false); reloadConfig();
+        String unowned = "Newborn animals have no owner, even when their parents do. Unclaimed ones will be gone when you come back.";
+        String claim = "Before you leave, right-click each one with an Ownership Token renamed on an anvil. See /animals for your free places.";
+        Cow mother = spawn(Cow.class), father = spawn(Cow.class); own(record(mother), player); own(record(father), player);
+        breeding.onBreed(breed(spawn(Cow.class), mother, father, player)); assertNull(Said.next(player), "The birth can still be cancelled");
+        for (int i = 0; i < 3; i++) breeding.onBreed(breed(spawn(Cow.class), mother, father, player));
+        server.getScheduler().performOneTick();
+        Said.times(1, player, unowned); Said.times(1, player, claim); assertEquals(2, Said.all(player).size());
+
+        // A cancelled birth, one without a breeder, a foal the cleanup keeps and a calf claimed at once need no warning.
+        HusbandryClaimHint.forget(player.getUniqueId()); Said.clear();
+        Cow cancelled = spawn(Cow.class); breeding.onBreed(breed(cancelled, mother, father, player)); cancelled.remove();
+        Cow wild = spawn(Cow.class), mate = spawn(Cow.class); record(wild); record(mate); breeding.onBreed(breed(spawn(Cow.class), wild, mate, null));
+        Horse mare = spawn(Horse.class), stallion = spawn(Horse.class); record(mare); record(stallion); breeding.onBreed(breed(spawn(Horse.class), mare, stallion, player));
+        Cow claimed = spawn(Cow.class); breeding.onBreed(breed(claimed, mother, father, player)); own(repository.getAnimal(claimed.getUniqueId()).orElseThrow(), player);
+        server.getScheduler().performOneTick(); assertNull(Said.next(player));
+
+        Llama dam = spawn(Llama.class), sire = spawn(Llama.class); record(dam); record(sire);
+        breeding.onBreed(breed(spawn(Llama.class), dam, sire, player)); server.getScheduler().performOneTick();
+        assertEquals(List.of(unowned, "This one has to grow up and be tamed before you can claim it, so stay nearby until then."), Said.all(player));
+        HusbandryClaimHint.forget(player.getUniqueId());
+    }
+
     @Test void mountBreedingSchedulesStatsAndIgnoresRemovedOrMissingChildren() throws Exception {
         Horse mother = spawn(Horse.class), father = spawn(Horse.class), foal = spawn(Horse.class); record(mother); record(father);
         breeding.onBreed(breed(foal, mother, father, player)); server.getScheduler().performOneTick(); assertEquals(25, foal.getAttribute(Attribute.MAX_HEALTH).getBaseValue());
