@@ -105,15 +105,14 @@ public final class HusbandryMountListener implements Listener {
         }
         if (event.getOwner() instanceof Player player
                 && HusbandryOwnershipService.hasAnyOwner(event.getEntity().getUniqueId())
-                && !HusbandryOwnershipService.isOwner(player, event.getEntity().getUniqueId())
+                && !HusbandryOwnershipService.canUse(player, event.getEntity().getUniqueId())
                 && !HusbandryOwnershipService.isStaff(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTame(EntityTameEvent event) {
         if (event.getOwner() instanceof Player player) {
-            // The event fires before the animal is tamed, so it cannot report itself as tamed yet.
-            HusbandryClaimHint.send(player, event.getEntity(), false);
+            HusbandryClaimHint.send(player, event.getEntity());
         }
     }
 

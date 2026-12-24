@@ -605,7 +605,7 @@ animals:
     text: "Renamed to <val>{animal}</val>."
   tamed:
     type: success
-    text: "Tamed <val>{animal}</val>."
+    text: "Claimed <val>{animal}</val>."
   linked:
     type: success
     text: "Linked to <val>{animal}</val>."
@@ -634,9 +634,6 @@ animals:
   how-to-claim:
     type: info
     text: "Right-click it with an Ownership Token renamed on an anvil to keep it."
-  how-to-claim-untamed:
-    type: info
-    text: "Tame it, then right-click it with an Ownership Token renamed on an anvil to keep it."
   # Shown to the breeder, once for a whole herd, when a newborn would be gone after they leave.
   newborn:
     type: warning
@@ -644,9 +641,6 @@ animals:
   newborn-claim:
     type: info
     text: "Before you leave, right-click each one with an Ownership Token renamed on an anvil. See <accent>/animals</accent> for your free places."
-  newborn-untamed:
-    type: info
-    text: "This one has to grow up and be tamed before you can claim it, so stay nearby until then."
   owned-count:
     type: info
     text: "You own <val>{count}/{max}</val> animals. See <accent>/animals</accent>."
@@ -660,19 +654,16 @@ animals:
   wild:
     type: info
     text: "Use a renamed Ownership Token to claim this animal. Check <accent>/animals</accent> for available places."
-  tameFirst:
-    type: info
-    text: "Tame this animal first, then right-click it with a renamed Ownership Token."
   # Caring for animals.
   name-token:
     type: denied
     text: "<text><denied>Name this item</denied> on an anvil first"
-  not-tamed:
+  ridden:
     type: denied
-    text: "<text><denied>Tame this animal</denied> first"
+    text: "<text><denied>Someone else is riding</denied> this animal"
   not-tameable:
     type: denied
-    text: "<text>This animal <denied>cannot be tamed"
+    text: "<text>This animal <denied>cannot be claimed"
   not-neuterable:
     type: denied
     text: "<text>This animal <denied>cannot be neutered"

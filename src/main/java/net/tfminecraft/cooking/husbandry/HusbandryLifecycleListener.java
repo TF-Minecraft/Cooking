@@ -191,7 +191,7 @@ public final class HusbandryLifecycleListener implements Listener {
                 HusbandryConfig.isRemoveUnowned(entity.getType()),
                 HusbandryOwnershipService.hasAnyOwner(uuid),
                 hasRow,
-                HusbandryMounts.hasConfiguredStats(entity))) {
+                HusbandryMounts.staysWithRecord(entity))) {
             if (hasRow) {
                 repository.deleteAnimal(uuid);
             }

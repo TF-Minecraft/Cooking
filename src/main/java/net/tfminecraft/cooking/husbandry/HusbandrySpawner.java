@@ -4,6 +4,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Ageable;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -37,7 +38,12 @@ public final class HusbandrySpawner {
     public static HusbandryAnimal createWildRecord(LivingEntity living) {
         int max = HusbandryConfig.initialGeneticMax();
         int genetics = max <= 0 ? 0 : ThreadLocalRandom.current().nextInt(max + 1);
-        return createRecord(living, genetics, 0);
+        HusbandryAnimal animal = createRecord(living, genetics, 0);
+        // Without this a foal claimed before it had a record would be grown at once.
+        if (animal != null && HusbandryMounts.isMount(living) && living instanceof Ageable young && !young.isAdult()) {
+            animal.setMatureAt(HusbandryGrowth.computeMatureAt(living.getType(), System.currentTimeMillis()));
+        }
+        return animal;
     }
 
     public static HusbandryAnimal createRecord(LivingEntity living, int genetics, int care) {
