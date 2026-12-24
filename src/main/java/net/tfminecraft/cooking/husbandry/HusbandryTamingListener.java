@@ -7,7 +7,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
@@ -101,16 +100,18 @@ public final class HusbandryTamingListener implements Listener {
             Texts.send(player, "animals.name-token");
             return;
         }
-        if (entity instanceof Tameable tameable && !tameable.isTamed()) {
-            Texts.send(player, "animals.not-tamed");
-            return;
-        }
         if (HusbandryConfig.species(entity.getType()) == null) {
             Texts.send(player, "animals.not-tameable");
             return;
         }
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
+            return;
+        }
+        // Claiming it would throw the rider off and give away the animal they may be breaking in.
+        if (!HusbandryOwnershipService.hasAnyOwner(entity.getUniqueId())
+                && entity.getPassengers().stream().anyMatch(rider -> rider instanceof Player && !rider.equals(player))) {
+            Texts.send(player, "animals.ridden");
             return;
         }
         Optional<HusbandryAnimal> stored = HusbandryEntities.lookup(entity.getUniqueId());

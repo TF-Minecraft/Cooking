@@ -67,22 +67,33 @@ class HusbandryOwnedMountTest {
     }
 
     @Test
+    void llamaWithARecordIsKeptWithoutAnOwnerAndOneWithoutIsRemoved() {
+        checkLoad(mock(Llama.class), true, false, false, true);
+        checkLoad(mock(Llama.class), false, false, false, false);
+    }
+
+    @Test
+    void unownedCowWithARecordIsStillRemoved() {
+        checkLoad(mock(Cow.class), true, false, false, false);
+    }
+
+    @Test
     void wildHorseWithoutRecordIsRemoved() {
         checkLoad(horse(), false, false, false, false);
     }
 
     @Test
     void hintExplainsHowToClaimAndTheLimit() {
-        List<String> lines = plain(HusbandryClaimHint.lines("Horse", true, true, false, 3, 15));
+        List<String> lines = plain(HusbandryClaimHint.lines("Horse", true, false, 3, 15));
         assertEquals(3, lines.size());
         assertTrue(lines.get(0).contains("This horse is not claimed"));
-        assertTrue(lines.get(1).contains("Tame it, then right-click it with an Ownership Token"));
+        assertTrue(lines.get(1).startsWith("Right-click it with an Ownership Token"));
         assertTrue(lines.get(2).contains("3/15"));
     }
 
     @Test
     void hintAtCapSaysItCannotBeClaimed() {
-        List<String> lines = plain(HusbandryClaimHint.lines("Donkey", true, false, false, 15, 15));
+        List<String> lines = plain(HusbandryClaimHint.lines("Donkey", true, false, 15, 15));
         assertTrue(lines.get(1).contains("15/15 animals, so you cannot claim it"));
         assertTrue(lines.get(2).contains("shift-right-click it with an empty hand, then click Remove ownership"));
         assertTrue(lines.get(2).contains("/animals"));
@@ -90,7 +101,7 @@ class HusbandryOwnedMountTest {
 
     @Test
     void unclaimableAnimalsAreNotSentToTheToken() {
-        List<String> lines = plain(HusbandryClaimHint.lines("Wolf", false, false, false, 0, 15));
+        List<String> lines = plain(HusbandryClaimHint.lines("Wolf", false, false, 0, 15));
         assertEquals(2, lines.size());
         assertTrue(lines.get(0).contains("wander off before anyone next comes by"));
         assertTrue(lines.get(1).contains("cannot be claimed"));
@@ -128,8 +139,10 @@ class HusbandryOwnedMountTest {
 
             // Riding enrolls a horse, and an enrolled horse survives the cleanup without an owner.
             assertFalse(HusbandryClaimHint.needsClaim(enrolled));
-            // Llamas have no mount stats, so they are never enrolled and are removed.
+            // Llamas have no mount stats, so riding does not enroll them, but a record keeps them too.
             assertTrue(HusbandryClaimHint.needsClaim(llama));
+            when(repository.exists(llamaId)).thenReturn(true);
+            assertFalse(HusbandryClaimHint.needsClaim(llama));
             assertFalse(HusbandryClaimHint.needsClaim(owned));
             assertFalse(HusbandryClaimHint.needsClaim(cow));
             assertFalse(HusbandryClaimHint.needsClaim(null));
@@ -137,7 +150,7 @@ class HusbandryOwnedMountTest {
     }
 
     @Test
-    void tamingHintDoesNotSayToTameAnAnimalThatWasJustTamed() {
+    void tamingAnUnownedAnimalExplainsHowToClaimIt() {
         Player player = mock(Player.class);
         UUID playerId = UUID.randomUUID();
         when(player.getUniqueId()).thenReturn(playerId);
@@ -145,8 +158,6 @@ class HusbandryOwnedMountTest {
         UUID llamaId = UUID.randomUUID();
         when(llama.getUniqueId()).thenReturn(llamaId);
         when(llama.getType()).thenReturn(EntityType.LLAMA);
-        // Paper fires EntityTameEvent before taming, so the entity still reports untamed.
-        when(llama.isTamed()).thenReturn(false);
         EntityTameEvent event = mock(EntityTameEvent.class);
         when(event.getOwner()).thenReturn(player);
         when(event.getEntity()).thenReturn(llama);
@@ -196,12 +207,12 @@ class HusbandryOwnedMountTest {
             config.when(() -> HusbandryConfig.species(EntityType.HORSE)).thenReturn(mock(HusbandrySpecies.class));
             config.when(HusbandryConfig::maxAnimals).thenReturn(15);
 
-            HusbandryClaimHint.send(player, horse, true);
+            HusbandryClaimHint.send(player, horse);
 
             List<String> sent = Said.all(player);
             assertEquals(3, sent.size());
             assertTrue(sent.get(0).contains("Anyone can ride it or claim it"));
-            assertTrue(sent.get(1).startsWith("Tame it, then right-click it"));
+            assertTrue(sent.get(1).startsWith("Right-click it with an Ownership Token"));
             assertTrue(sent.get(2).contains("4/15"));
         }
     }
@@ -218,16 +229,10 @@ class HusbandryOwnedMountTest {
             config.when(() -> HusbandryConfig.isRemoveUnowned(EntityType.HORSE)).thenReturn(true);
             ownership.when(() -> HusbandryOwnershipService.hasAnyOwner(horseId)).thenReturn(true);
 
-            HusbandryClaimHint.send(player, horse, false);
+            HusbandryClaimHint.send(player, horse);
 
             assertEquals(List.of(), Said.all(player));
         }
-    }
-
-    @Test
-    void tamedHintSkipsTheTamingStep() {
-        List<String> lines = plain(HusbandryClaimHint.lines("Horse", true, false, false, 0, 15));
-        assertTrue(lines.get(1).startsWith("Right-click it with an Ownership Token"));
     }
 
     private static List<String> plain(List<Message> lines) {

@@ -2,7 +2,12 @@ package net.tfminecraft.cooking.husbandry;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import org.bukkit.entity.Cow;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Llama;
 import org.junit.jupiter.api.Test;
 
 class HusbandryMountEnrollTest {
@@ -28,8 +33,12 @@ class HusbandryMountEnrollTest {
     }
 
     @Test
-    void llamaWithRowIsWiped() {
-        assertTrue(HusbandryMounts.shouldWipeUnowned(true, false, true, false));
+    void rideableAnimalsStayWithARecordEvenWithoutMountStats() {
+        assertTrue(HusbandryMounts.staysWithRecord(mock(Llama.class)));
+        Cow cow = mock(Cow.class);
+        when(cow.getType()).thenReturn(EntityType.COW);
+        assertFalse(HusbandryMounts.staysWithRecord(cow));
+        assertFalse(HusbandryMounts.staysWithRecord(null));
     }
 
     @Test
