@@ -41,7 +41,10 @@ public final class HusbandrySpawner {
         HusbandryAnimal animal = createRecord(living, genetics, 0);
         // Without this a foal claimed before it had a record would be grown at once.
         if (animal != null && HusbandryMounts.isMount(living) && living instanceof Ageable young && !young.isAdult()) {
-            animal.setMatureAt(HusbandryGrowth.computeMatureAt(living.getType(), System.currentTimeMillis()));
+            long now = System.currentTimeMillis();
+            animal.setMatureAt(HusbandryGrowth.computeMatureAt(living.getType(), now));
+            HusbandryEntities.repository().upsertAnimal(animal);
+            HusbandryGrowth.applyMaturity(living, animal, now);
         }
         return animal;
     }
