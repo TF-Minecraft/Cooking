@@ -195,7 +195,7 @@ class TextsTest {
     @Test
     void namesPlayersChoseStayPlainText() {
         String text = Texts.get("animals.tamed", Arg.text("animal", "<red>§cBess<click:run_command:x>")).plain();
-        assertEquals("Tamed <red>Bess<click:run_command:x>.", text);
+        assertEquals("Claimed <red>Bess<click:run_command:x>.", text);
     }
 
     @Test

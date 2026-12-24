@@ -464,11 +464,28 @@ class HusbandryGuildTest {
         farm.config.set("remove-unowned", List.of("HORSE"));
         farm.reload();
         var wild = farm.spawn(org.bukkit.entity.Horse.class);
-        HusbandryClaimHint.send(farm.player, wild, true);
+        HusbandryClaimHint.send(farm.player, wild);
         members(guild, b, b);
         var tame = new org.bukkit.event.entity.EntityTameEvent(wild, farm.player);
         listener.protectTame(tame);
         assertTrue(tame.isCancelled());
+    }
+
+    @Test void guildMembersCanBreakInAClaimedHorseAndOutsidersCannot() throws Exception {
+        var horse = farm.spawn(org.bukkit.entity.Horse.class);
+        var animal = farm.record(horse);
+        property.change(animal.uuid(), "claim", a, guild, c -> HusbandryProperty.issue(c, animal.uuid(), guild, a));
+        var listener = new HusbandryMountListener();
+        // Neither has an owner slot of their own: the horse belongs to the guild.
+        for (var member : List.of(farm.player, farm.neighbour)) {
+            var tame = new org.bukkit.event.entity.EntityTameEvent(horse, member);
+            listener.protectTame(tame);
+            assertFalse(tame.isCancelled());
+        }
+        members(guild, a, a);
+        var outsider = new org.bukkit.event.entity.EntityTameEvent(horse, farm.neighbour);
+        listener.protectTame(outsider);
+        assertTrue(outsider.isCancelled());
     }
 
     @Test void directoryChecksReadinessAndRefreshesChangedMembership() {

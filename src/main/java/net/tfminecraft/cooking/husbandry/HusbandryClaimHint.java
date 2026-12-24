@@ -8,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Tameable;
 import net.tfminecraft.cooking.Texts;
 import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.tlibs.feedback.Message;
@@ -20,7 +19,6 @@ public final class HusbandryClaimHint {
 
     private static final Map<UUID, Long> LAST_SENT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_BIRTH = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> LAST_UNTAMED_BIRTH = new ConcurrentHashMap<>();
 
     private HusbandryClaimHint() {}
 
@@ -37,7 +35,7 @@ public final class HusbandryClaimHint {
                 true,
                 HusbandryOwnershipService.hasAnyOwner(uuid),
                 hasRow,
-                HusbandryMounts.hasConfiguredStats(entity));
+                HusbandryMounts.staysWithRecord(entity));
     }
 
     /** Any listed animal without a Cooking owner, including ridden mounts the cleanup keeps as wild. */
@@ -54,14 +52,10 @@ public final class HusbandryClaimHint {
         if (last != null && now - last < COOLDOWN_MILLIS) {
             return;
         }
-        send(player, entity, entity instanceof Tameable tameable && !tameable.isTamed());
+        send(player, entity);
     }
 
-    /**
-     * {@code untamed} comes from the caller: during {@code EntityTameEvent} the animal is not tamed yet,
-     * so reading it from the entity would tell a player who just tamed it to tame it first.
-     */
-    public static void send(Player player, Entity entity, boolean untamed) {
+    public static void send(Player player, Entity entity) {
         if (player == null || !isUnclaimed(entity)) {
             return;
         }
@@ -76,43 +70,39 @@ public final class HusbandryClaimHint {
         var ref = directory == null ? null : HusbandryIdentity.session(player).map(s -> s.ref()).orElse(null);
         if (directory != null && ref != null && directory.of(ref) != null && claimable) {
             Texts.send(player, unclaimed(HusbandryEntities.displayName(entity.getType()), staysWild));
-            Texts.send(player, untamed ? "animals.tameFirst" : "animals.wild");
+            Texts.send(player, "animals.wild");
             HusbandryMessages.usage(player, repository);
             return;
         }
         for (Message line : lines(HusbandryEntities.displayName(entity.getType()),
-                claimable, untamed, staysWild, owned, HusbandryConfig.maxAnimals())) Texts.send(player, line);
+                claimable, staysWild, owned, HusbandryConfig.maxAnimals())) Texts.send(player, line);
     }
 
     /**
      * Tells a breeder to claim a newborn the cleanup would remove. Every birth restarts the cooldown, so
-     * breeding a whole herd shows this once. Animals that must be tamed first have their own advice and cooldown.
+     * breeding a whole herd shows this once.
      */
     static void born(Player breeder, Entity child) {
         if (!breeder.isOnline() || !needsClaim(child)) {
             return;
         }
-        // A young llama cannot be ridden, and so not tamed, until it has grown up.
-        boolean untamed = child instanceof Tameable tameable && !tameable.isTamed();
         long now = System.currentTimeMillis();
-        Long last = (untamed ? LAST_UNTAMED_BIRTH : LAST_BIRTH).put(breeder.getUniqueId(), now);
+        Long last = LAST_BIRTH.put(breeder.getUniqueId(), now);
         if (last != null && now - last < COOLDOWN_MILLIS) {
             return;
         }
         Texts.send(breeder, "animals.newborn");
-        Texts.send(breeder, untamed ? "animals.newborn-untamed" : "animals.newborn-claim");
+        Texts.send(breeder, "animals.newborn-claim");
     }
 
     public static void forget(UUID playerUuid) {
         LAST_SENT.remove(playerUuid);
         LAST_BIRTH.remove(playerUuid);
-        LAST_UNTAMED_BIRTH.remove(playerUuid);
     }
 
     static List<Message> lines(
             String species,
             boolean claimable,
-            boolean untamed,
             boolean staysWild,
             int owned,
             int cap) {
@@ -125,7 +115,7 @@ public final class HusbandryClaimHint {
         if (owned >= cap) {
             return List.of(warning, Texts.get("animals.own-too-many", count, max), Texts.get("animals.how-to-release"));
         }
-        return List.of(warning, Texts.get(untamed ? "animals.how-to-claim-untamed" : "animals.how-to-claim"),
+        return List.of(warning, Texts.get("animals.how-to-claim"),
                 Texts.get("animals.owned-count", count, max));
     }
 

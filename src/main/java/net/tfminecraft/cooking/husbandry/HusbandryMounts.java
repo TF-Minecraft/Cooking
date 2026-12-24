@@ -21,9 +21,14 @@ public final class HusbandryMounts {
         return entity != null && HusbandryConfig.mountStats(entity.getType()) != null;
     }
 
+    /** Animals the cleanup keeps without an owner once they have a record. Llamas have no mount stats. */
+    public static boolean staysWithRecord(Entity entity) {
+        return isMount(entity) || hasConfiguredStats(entity);
+    }
+
     public static boolean shouldWipeUnowned(
-            boolean removeUnownedType, boolean hasOwner, boolean hasRow, boolean configuredMount) {
-        return removeUnownedType && !hasOwner && !(hasRow && configuredMount);
+            boolean removeUnownedType, boolean hasOwner, boolean hasRow, boolean staysWithRecord) {
+        return removeUnownedType && !hasOwner && !(hasRow && staysWithRecord);
     }
 
     public static boolean shouldCreateEnrollRow(boolean configuredMount, boolean hasRow) {
