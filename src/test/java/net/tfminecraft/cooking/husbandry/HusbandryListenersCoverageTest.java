@@ -169,17 +169,12 @@ class HusbandryListenersCoverageTest {
         server.getScheduler().performOneTick();
         Said.times(1, player, unowned); Said.times(1, player, claim); assertEquals(2, Said.all(player).size());
 
-        // Llamas need other advice, so they are not silenced by the calves just born.
-        Llama dam = spawn(Llama.class), sire = spawn(Llama.class); record(dam); record(sire); Said.clear();
-        for (int i = 0; i < 2; i++) breeding.onBreed(breed(spawn(Llama.class), dam, sire, player));
-        server.getScheduler().performOneTick();
-        assertEquals(List.of(unowned, "This one has to grow up and be tamed before you can claim it, so stay nearby until then."), Said.all(player));
-
-        // A cancelled birth, one without a breeder, a foal the cleanup keeps and a calf claimed at once need no warning.
+        // A cancelled birth, one without a breeder, a foal or young llama the cleanup keeps and a calf claimed at once need no warning.
         HusbandryClaimHint.forget(player.getUniqueId()); Said.clear();
         Cow cancelled = spawn(Cow.class); breeding.onBreed(breed(cancelled, mother, father, player)); cancelled.remove();
         Cow wild = spawn(Cow.class), mate = spawn(Cow.class); record(wild); record(mate); breeding.onBreed(breed(spawn(Cow.class), wild, mate, null));
         Horse mare = spawn(Horse.class), stallion = spawn(Horse.class); record(mare); record(stallion); breeding.onBreed(breed(spawn(Horse.class), mare, stallion, player));
+        Llama dam = spawn(Llama.class), sire = spawn(Llama.class); record(dam); record(sire); breeding.onBreed(breed(spawn(Llama.class), dam, sire, player));
         Cow claimed = spawn(Cow.class); breeding.onBreed(breed(claimed, mother, father, player)); own(repository.getAnimal(claimed.getUniqueId()).orElseThrow(), player);
         server.getScheduler().performOneTick(); assertNull(Said.next(player));
 
@@ -278,21 +273,49 @@ class HusbandryListenersCoverageTest {
         when(view.getRenameText()).thenReturn("  Daisy  "); var named = new PrepareAnvilEvent(view, tag); taming.onPrepareAnvil(named); assertEquals("Daisy", HusbandryItems.tameName(named.getResult()));
     }
 
-    @Test void tamingRequiresAMainHandNameSupportedSpeciesAndVanillaTamingFirst() {
+    @Test void claimingRequiresAMainHandNameAndASupportedSpecies() {
         Cow cow = spawn(Cow.class); hold(new ItemStack(Material.STONE)); var unrelated = interact(cow); taming.onInteractEntity(unrelated); assertFalse(unrelated.isCancelled());
         hold(namedTag("Daisy")); var offHand = interact(cow, EquipmentSlot.OFF_HAND); taming.onInteractEntity(offHand); assertFalse(offHand.isCancelled());
         var decoration = interact(spawn(ItemDisplay.class)); taming.onInteractEntity(decoration); assertTrue(decoration.isCancelled());
         hold(new ItemStack(Material.NAME_TAG)); taming.onInteractEntity(interact(cow)); assertTrue(Said.next(player).contains("anvil"));
-        hold(namedTag("Wolfie")); Wolf wolf = spawn(Wolf.class); taming.onInteractEntity(interact(wolf)); assertTrue(Said.next(player).contains("Tame this animal first"));
-        taming.onInteractEntity(interact(spawn(Pig.class))); assertTrue(Said.next(player).contains("cannot be tamed"));
+        hold(namedTag("Bacon")); taming.onInteractEntity(interact(spawn(Pig.class))); assertTrue(Said.next(player).contains("cannot be claimed"));
         when(Cooking.plugin.getHusbandryRepository()).thenReturn(null); taming.onInteractEntity(interact(cow)); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
     }
 
     @Test void tamingAndRenamingPersistOwnersNamesAndExactlyOneItemUse() {
         Cow cow = spawn(Cow.class); hold(namedTag("Daisy")); taming.onInteractEntity(interact(cow));
-        HusbandryAnimal animal = repository.getAnimal(cow.getUniqueId()).orElseThrow(); assertEquals("Daisy", animal.name()); assertEquals(HusbandryAnimalState.OWNED, animal.state()); assertTrue(HusbandryOwnershipService.isOwner(player, animal.uuid())); assertEquals("Daisy", cow.getCustomName()); assertTrue(HusbandryEntities.isManaged(cow)); assertEquals(1, player.getInventory().getItemInMainHand().getAmount()); assertTrue(Said.next(player).contains("Tamed Daisy"));
+        HusbandryAnimal animal = repository.getAnimal(cow.getUniqueId()).orElseThrow(); assertEquals("Daisy", animal.name()); assertEquals(HusbandryAnimalState.OWNED, animal.state()); assertTrue(HusbandryOwnershipService.isOwner(player, animal.uuid())); assertEquals("Daisy", cow.getCustomName()); assertTrue(HusbandryEntities.isManaged(cow)); assertEquals(1, player.getInventory().getItemInMainHand().getAmount()); assertTrue(Said.next(player).contains("Claimed Daisy"));
         hold(namedTag("Buttercup")); taming.onInteractEntity(interact(cow)); assertEquals("Buttercup", repository.getAnimal(cow.getUniqueId()).orElseThrow().name()); assertTrue(Said.next(player).contains("Renamed to Buttercup"));
-        Wolf wolf = spawn(Wolf.class); wolf.setTamed(true); hold(namedTag("Wolfie")); taming.onInteractEntity(interact(wolf)); assertTrue(repository.exists(wolf.getUniqueId())); assertTrue(Said.next(player).contains("Tamed Wolfie"));
+        Wolf wolf = spawn(Wolf.class); wolf.setTamed(true); hold(namedTag("Wolfie")); taming.onInteractEntity(interact(wolf)); assertTrue(repository.exists(wolf.getUniqueId())); assertTrue(Said.next(player).contains("Claimed Wolfie"));
+    }
+
+    @Test void aFoalCanBeClaimedAndStillHasToGrowUpAndBeBrokenIn() {
+        Horse foal = spawn(Horse.class); foal.setBaby(); hold(namedTag("Comet")); taming.onInteractEntity(interact(foal));
+        assertTrue(Said.next(player).contains("Claimed Comet")); assertTrue(HusbandryOwnershipService.isOwner(player, foal.getUniqueId()));
+        verify(foal, never()).setTamed(anyBoolean()); assertFalse(foal.isTamed());
+        HusbandryAnimal animal = repository.getAnimal(foal.getUniqueId()).orElseThrow(); long now = System.currentTimeMillis();
+        assertEquals(3_600_000L, animal.matureAt() - now, 10_000L);
+        HusbandryGrowth.applyMaturity(foal, animal, now); assertFalse(foal.isAdult());
+        Cow calf = spawn(Cow.class); calf.setBaby(); assertNull(HusbandrySpawner.createWildRecord(calf).matureAt());
+        // Only its owner may ride and break it in, and nobody else can claim it.
+        HusbandryMountListener mounts = new HusbandryMountListener();
+        var stranger = new EntityTameEvent(foal, target); mounts.protectTame(stranger); assertTrue(stranger.isCancelled());
+        var owner = new EntityTameEvent(foal, player); mounts.protectTame(owner); assertFalse(owner.isCancelled());
+        ItemStack tag = namedTag("Mine"); target.getInventory().setItemInMainHand(tag);
+        taming.onInteractEntity(new PlayerInteractEntityEvent(target, foal, EquipmentSlot.HAND));
+        assertTrue(Said.next(target).contains("already has an owner")); assertEquals(2, target.getInventory().getItemInMainHand().getAmount());
+        assertEquals("Comet", repository.getAnimal(foal.getUniqueId()).orElseThrow().name());
+    }
+
+    @Test void anUnownedAnimalCannotBeClaimedFromUnderItsRider() {
+        Horse horse = spawn(Horse.class); hold(namedTag("Comet")); doReturn(List.<Entity>of(target)).when(horse).getPassengers();
+        taming.onInteractEntity(interact(horse)); assertTrue(Said.next(player).contains("Someone else is riding"));
+        assertFalse(repository.exists(horse.getUniqueId())); assertEquals(2, player.getInventory().getItemInMainHand().getAmount());
+        doReturn(List.<Entity>of(spawn(Cow.class), player)).when(horse).getPassengers();
+        taming.onInteractEntity(interact(horse)); assertTrue(Said.next(player).contains("Claimed Comet"));
+        // The owner can rename it while someone they allowed is riding.
+        doReturn(List.<Entity>of(target)).when(horse).getPassengers(); hold(namedTag("Star"));
+        taming.onInteractEntity(interact(horse)); assertTrue(Said.next(player).contains("Renamed to Star"));
     }
 
     @Test void strangerCannotMilkOrShearAndOverflowNeedsTwoClicks() {
