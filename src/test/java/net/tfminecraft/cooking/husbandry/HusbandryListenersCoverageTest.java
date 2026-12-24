@@ -296,6 +296,9 @@ class HusbandryListenersCoverageTest {
         HusbandryAnimal animal = repository.getAnimal(foal.getUniqueId()).orElseThrow(); long now = System.currentTimeMillis();
         assertEquals(3_600_000L, animal.matureAt() - now, 10_000L);
         HusbandryGrowth.applyMaturity(foal, animal, now); assertFalse(foal.isAdult());
+        // The deadline is saved and the baby held at once, also while a guild claim still waits for its second click.
+        Horse wild = spawn(Horse.class); wild.setBaby(); HusbandrySpawner.createWildRecord(wild);
+        assertNotNull(repository.getAnimal(wild.getUniqueId()).orElseThrow().matureAt()); assertTrue(wild.getAgeLock());
         Cow calf = spawn(Cow.class); calf.setBaby(); assertNull(HusbandrySpawner.createWildRecord(calf).matureAt());
         // Only its owner may ride and break it in, and nobody else can claim it.
         HusbandryMountListener mounts = new HusbandryMountListener();
