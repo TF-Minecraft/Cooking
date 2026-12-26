@@ -49,7 +49,6 @@ public final class HusbandryTickTask {
         Bukkit.getScheduler().cancelTask(taskId);
         taskId = -1;
         queue.clear();
-        HusbandryLedAway.clear();
         // A reload starts the minute over: sync what waits now, not up to two minutes from the last tick.
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository != null) {

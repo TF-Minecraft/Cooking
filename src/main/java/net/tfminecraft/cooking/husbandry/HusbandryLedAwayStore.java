@@ -113,6 +113,11 @@ final class HusbandryLedAwayStore {
         notes.removeIf(note -> note.animal().equals(animal));
     }
 
+    /** The animal's row is gone, and with it the mark. What the owners are still to hear stays. */
+    void dead(UUID animal) {
+        animals.remove(animal);
+    }
+
     void told(Note note) {
         db.runTransaction(connection -> {
             try {

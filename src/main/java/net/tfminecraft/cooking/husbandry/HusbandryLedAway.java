@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 import org.bukkit.Bukkit;
@@ -58,6 +59,8 @@ public final class HusbandryLedAway implements Listener {
     private static final class Walk {
         private final Location from;
         private long held;
+        /** It got far enough, whoever holds it now: only saving that may still have failed. */
+        private boolean over;
 
         private Walk(Location from, long held) {
             this.from = from;
@@ -84,11 +87,15 @@ public final class HusbandryLedAway implements Listener {
         return new NamespacedKey(Cooking.plugin, "led_away_trace");
     }
 
+    /** Whether this player surely has no right to the animal. While guild records cannot tell, nobody is a thief. */
     private static boolean outsider(Player player, UUID animal) {
-        return HusbandryOwnershipService.hasAnyOwner(animal)
-                && !HusbandryOwnershipService.canUse(player, animal)
-                && !HusbandryLeashListener.hasLeashRights(player, animal)
-                && !HusbandryOwnershipService.isStaff(player);
+        if (!HusbandryOwnershipService.hasAnyOwner(animal) || HusbandryOwnershipService.isStaff(player)) return false;
+        HusbandryGuilds guilds = HusbandryGuilds.get(false);
+        CharacterRef character = HusbandryIdentity.session(player).map(session -> session.ref()).orElse(null);
+        CharacterRef owner = HusbandryEntities.repository().property.title(animal).primary();
+        if (guilds == null || character == null || !guilds.available(character)
+                || owner != null && !guilds.available(owner)) return false;
+        return !HusbandryOwnershipService.canUse(player, animal, false);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -150,15 +157,18 @@ public final class HusbandryLedAway implements Listener {
     static void second() {
         HusbandryLedAwayStore store = store();
         if (store == null || HusbandryConfig.ledAwayDistance() <= 0) return;
+        long now = clock.getAsLong();
+        walks.entrySet().removeIf(entry -> saved(() -> follow(store, entry.getKey(), entry.getValue(), now)));
+        saved(() -> tell(store, now));
+    }
+
+    /** What the step says, or false when the database failed: the next second tries it again. */
+    private static boolean saved(BooleanSupplier step) {
         try {
-            long now = clock.getAsLong();
-            for (Iterator<Map.Entry<UUID, Walk>> it = walks.entrySet().iterator(); it.hasNext();) {
-                Map.Entry<UUID, Walk> entry = it.next();
-                if (follow(store, entry.getKey(), entry.getValue(), now)) it.remove();
-            }
-            tell(store, now);
+            return step.getAsBoolean();
         } catch (SqliteDatabaseException ex) {
             Bukkit.getLogger().severe("[Cooking] Failed to save a led away animal: " + ex.getMessage());
+            return false;
         }
     }
 
@@ -169,10 +179,14 @@ public final class HusbandryLedAway implements Listener {
         if (animal.isLeashed() && animal.getLeashHolder() instanceof Player holder && outsider(holder, id)) {
             walk.held = now;
         }
-        if (now - walk.held > JUST_HELD || store.contains(id)) return false;
-        Location at = animal.getLocation();
-        double distance = HusbandryConfig.ledAwayDistance();
-        if (at.getWorld() != walk.from.getWorld() || at.distanceSquared(walk.from) < distance * distance) return false;
+        if (!walk.over) {
+            if (now - walk.held > JUST_HELD || store.contains(id)) return false;
+            Location at = animal.getLocation();
+            double distance = HusbandryConfig.ledAwayDistance();
+            if (at.getWorld() != walk.from.getWorld()
+                    || at.distanceSquared(walk.from) < distance * distance) return false;
+            walk.over = true;
+        }
         take(store, animal, walk.from, now);
         return true;
     }
@@ -200,7 +214,7 @@ public final class HusbandryLedAway implements Listener {
         return keepers;
     }
 
-    private static void tell(HusbandryLedAwayStore store, long now) {
+    private static boolean tell(HusbandryLedAwayStore store, long now) {
         for (HusbandryLedAwayStore.Note note : store.notes()) {
             if (now < note.due()) continue;
             Player player = Bukkit.getPlayer(note.owner().ownerId());
@@ -210,6 +224,7 @@ public final class HusbandryLedAway implements Listener {
             Texts.send(player, "animals.led-away", Arg.text("animal", label(note)),
                     Arg.text("direction", Texts.get(DIRECTIONS.get(note.direction())).plain()));
         }
+        return true;
     }
 
     private static String label(HusbandryLedAwayStore.Note note) {

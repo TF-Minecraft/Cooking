@@ -220,6 +220,7 @@ class HusbandryLedAwayTest {
     @Test void theMarkAndTheNewsSurviveARestartAndTheNewsTheAnimal() throws Exception {
         steal();
         repo.deleteAnimal(id);
+        assertFalse(HusbandryOwnershipService.isLedAway(id));
         try (var second = new Reopened(temp.resolve("husbandry.db"))) {
             assertFalse(second.repository.ledAway.contains(id), "gone with the animal");
             HusbandryLedAwayStore.Note note = second.repository.ledAway.notes().getFirst();
@@ -341,8 +342,10 @@ class HusbandryLedAwayTest {
         lead(farm.neighbour);
         walkTo(0, 20);
         assertFalse(HusbandryOwnershipService.isLedAway(id));
-        walkTo(0, 21);
-        assertTrue(HusbandryOwnershipService.isLedAway(id));
+        hold(null);
+        now += HusbandryLedAway.JUST_HELD + 1000;
+        HusbandryLedAway.second();
+        assertTrue(HusbandryOwnershipService.isLedAway(id), "it was led off, even if nobody holds it any more");
 
         doThrow(new SqliteDatabaseException("busy")).doCallRealMethod().when(broken).remove(any());
         click(farm.player, EquipmentSlot.HAND);
@@ -367,6 +370,39 @@ class HusbandryLedAwayTest {
         assertThrows(SqliteDatabaseException.class, () -> repo.ledAway.told(note));
         repo.ownershipDatabase().execute("CREATE VIEW led_away AS SELECT 1 AS other");
         assertThrows(SqliteDatabaseException.class, () -> new HusbandryLedAwayStore(repo.ownershipDatabase()));
+    }
+
+    @Test void nobodyIsAThiefWhileGuildRecordsCannotTell() {
+        CharacterRef owner = new CharacterRef(farm.player.getUniqueId(), farm.player.getUniqueId());
+        CharacterRef leader = new CharacterRef(farm.neighbour.getUniqueId(), farm.neighbour.getUniqueId());
+        HusbandryGuilds unsure = mock(HusbandryGuilds.class);
+        farm.directoryMock.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(null);
+        lead(farm.neighbour);
+        farm.directoryMock.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(unsure);
+        lead(farm.neighbour);
+        when(unsure.available(leader)).thenReturn(true);
+        lead(farm.neighbour);
+        walkTo(0, 30);
+        assertFalse(HusbandryOwnershipService.isLedAway(id));
+        when(unsure.available(owner)).thenReturn(true);
+        lead(farm.neighbour);
+        when(unsure.available(owner)).thenReturn(false);
+        now += HusbandryLedAway.JUST_HELD;
+        walkTo(0, 60);
+        assertFalse(HusbandryOwnershipService.isLedAway(id));
+
+        farm.directoryMock.when(() -> HusbandryGuilds.get(anyBoolean())).thenReturn(new HusbandryGuilds(List.of()));
+        farm.characters.set(farm.neighbour, null);
+        walkTo(0, 90);
+        assertFalse(HusbandryOwnershipService.isLedAway(id), "nobody plays that character");
+    }
+
+    @Test void aReloadKeepsWatching() {
+        lead(farm.neighbour);
+        HusbandryTickTask.stop();
+        HusbandryLedAway.start();
+        walkTo(0, 20);
+        assertTrue(HusbandryOwnershipService.isLedAway(id));
     }
 
     @Test void directionsFollowTheCompass() {
