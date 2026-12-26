@@ -59,8 +59,6 @@ public final class HusbandryLedAway implements Listener {
     private static final class Walk {
         private final Location from;
         private long held;
-        /** It got far enough, whoever holds it now: only saving that may still have failed. */
-        private boolean over;
 
         private Walk(Location from, long held) {
             this.from = from;
@@ -68,7 +66,12 @@ public final class HusbandryLedAway implements Listener {
         }
     }
 
+    /** An animal that got far enough, with everything about it settled at that moment. */
+    private record Theft(long at, List<HusbandryLedAwayStore.Note> notes) {}
+
     private static final Map<UUID, Walk> walks = new HashMap<>();
+    /** What the database has not taken yet. Tried again until it does, wherever the animal is by then. */
+    private static final Map<UUID, Theft> thefts = new HashMap<>();
     /** Traces in loaded chunks and when they go. */
     private static final Map<UUID, Long> traces = new HashMap<>();
     static LongSupplier clock = System::currentTimeMillis;
@@ -80,7 +83,8 @@ public final class HusbandryLedAway implements Listener {
 
     static boolean isLedAway(UUID animal) {
         HusbandryLedAwayStore store = store();
-        return animal != null && store != null && HusbandryConfig.ledAwayDistance() > 0 && store.contains(animal);
+        return animal != null && store != null && HusbandryConfig.ledAwayDistance() > 0
+                && (thefts.containsKey(animal) || store.contains(animal));
     }
 
     static NamespacedKey traceKey() {
@@ -144,6 +148,7 @@ public final class HusbandryLedAway implements Listener {
     /** Whoever owns the animal now knows where it is. */
     static void found(UUID animal) {
         walks.remove(animal);
+        thefts.remove(animal);
         HusbandryLedAwayStore store = store();
         if (store == null || !store.contains(animal)) return;
         try {
@@ -158,8 +163,14 @@ public final class HusbandryLedAway implements Listener {
         HusbandryLedAwayStore store = store();
         if (store == null || HusbandryConfig.ledAwayDistance() <= 0) return;
         long now = clock.getAsLong();
-        walks.entrySet().removeIf(entry -> saved(() -> follow(store, entry.getKey(), entry.getValue(), now)));
-        saved(() -> tell(store, now));
+        walks.entrySet().removeIf(entry -> saved(() -> follow(entry.getKey(), entry.getValue(), now)));
+        thefts.entrySet().removeIf(entry -> saved(() -> {
+            store.add(entry.getKey(), entry.getValue().at(), entry.getValue().notes());
+            return true;
+        }));
+        for (HusbandryLedAwayStore.Note note : store.notes()) {
+            if (now >= note.due()) saved(() -> tell(store, note));
+        }
     }
 
     /** What the step says, or false when the database failed: the next second tries it again. */
@@ -173,25 +184,21 @@ public final class HusbandryLedAway implements Listener {
     }
 
     /** Whether this walk needs no more watching. */
-    private static boolean follow(HusbandryLedAwayStore store, UUID id, Walk walk, long now) {
+    private static boolean follow(UUID id, Walk walk, long now) {
         if (now - walk.held > WALK_MEMORY) return true;
         if (!(Bukkit.getEntity(id) instanceof LivingEntity animal)) return false;
         if (animal.isLeashed() && animal.getLeashHolder() instanceof Player holder && outsider(holder, id)) {
             walk.held = now;
         }
-        if (!walk.over) {
-            if (now - walk.held > JUST_HELD || store.contains(id)) return false;
-            Location at = animal.getLocation();
-            double distance = HusbandryConfig.ledAwayDistance();
-            if (at.getWorld() != walk.from.getWorld()
-                    || at.distanceSquared(walk.from) < distance * distance) return false;
-            walk.over = true;
-        }
-        take(store, animal, walk.from, now);
+        if (now - walk.held > JUST_HELD || isLedAway(id)) return false;
+        Location at = animal.getLocation();
+        double distance = HusbandryConfig.ledAwayDistance();
+        if (at.getWorld() != walk.from.getWorld() || at.distanceSquared(walk.from) < distance * distance) return false;
+        take(animal, walk.from, now);
         return true;
     }
 
-    private static void take(HusbandryLedAwayStore store, LivingEntity animal, Location from, long now) {
+    private static void take(LivingEntity animal, Location from, long now) {
         UUID id = animal.getUniqueId();
         int direction = direction(from, animal.getLocation());
         String type = animal.getType().name();
@@ -199,7 +206,7 @@ public final class HusbandryLedAway implements Listener {
         long due = now + HusbandryConfig.ledAwayNoteSeconds() * 1000L;
         List<HusbandryLedAwayStore.Note> notes = keepers(id).stream()
                 .map(owner -> new HusbandryLedAwayStore.Note(id, owner, name, type, direction, due)).toList();
-        store.add(id, now, notes);
+        thefts.put(id, new Theft(now, notes));
         trace(from, now);
     }
 
@@ -214,16 +221,14 @@ public final class HusbandryLedAway implements Listener {
         return keepers;
     }
 
-    private static boolean tell(HusbandryLedAwayStore store, long now) {
-        for (HusbandryLedAwayStore.Note note : store.notes()) {
-            if (now < note.due()) continue;
-            Player player = Bukkit.getPlayer(note.owner().ownerId());
-            if (player == null || HusbandryIdentity.session(player)
-                    .filter(session -> session.ref().equals(note.owner())).isEmpty()) continue;
-            store.told(note);
-            Texts.send(player, "animals.led-away", Arg.text("animal", label(note)),
-                    Arg.text("direction", Texts.get(DIRECTIONS.get(note.direction())).plain()));
-        }
+    /** Whether the owner is there to hear it. */
+    private static boolean tell(HusbandryLedAwayStore store, HusbandryLedAwayStore.Note note) {
+        Player player = Bukkit.getPlayer(note.owner().ownerId());
+        if (player == null || HusbandryIdentity.session(player)
+                .filter(session -> session.ref().equals(note.owner())).isEmpty()) return false;
+        store.told(note);
+        Texts.send(player, "animals.led-away", Arg.text("animal", label(note)),
+                Arg.text("direction", Texts.get(DIRECTIONS.get(note.direction())).plain()));
         return true;
     }
 
@@ -285,6 +290,7 @@ public final class HusbandryLedAway implements Listener {
 
     static void clear() {
         walks.clear();
+        thefts.clear();
         traces.clear();
     }
 }

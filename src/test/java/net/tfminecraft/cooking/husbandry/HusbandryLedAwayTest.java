@@ -341,11 +341,19 @@ class HusbandryLedAwayTest {
         doThrow(new SqliteDatabaseException("busy")).doCallRealMethod().when(broken).add(any(), anyLong(), any());
         lead(farm.neighbour);
         walkTo(0, 20);
-        assertFalse(HusbandryOwnershipService.isLedAway(id));
+        assertTrue(HusbandryOwnershipService.isLedAway(id));
+        assertFalse(real.contains(id));
+        long due = now + NOTE;
         hold(null);
-        now += HusbandryLedAway.JUST_HELD + 1000;
+        cow.teleport(new Location(farm.world, 90, 65, 0));
+        now += HusbandryLedAway.WALK_MEMORY + 1000;
+        doThrow(new SqliteDatabaseException("busy")).doCallRealMethod().when(broken).told(any());
         HusbandryLedAway.second();
-        assertTrue(HusbandryOwnershipService.isLedAway(id), "it was led off, even if nobody holds it any more");
+        assertTrue(broken.contains(id));
+        assertEquals(List.of(due, 0L), List.of(broken.notes().getFirst().due(), (long) broken.notes().getFirst().direction()));
+        assertTrue(Said.all(farm.player).isEmpty());
+        HusbandryLedAway.second();
+        Said.times(1, farm.player, "Daisy is gone. Rope marks lead south.");
 
         doThrow(new SqliteDatabaseException("busy")).doCallRealMethod().when(broken).remove(any());
         click(farm.player, EquipmentSlot.HAND);
