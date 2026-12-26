@@ -125,6 +125,7 @@ public final class HusbandryRepository {
     private final SqliteDatabase database;
     private HusbandryOwnershipStore ownership;
     HusbandryProperty property;
+    HusbandryLedAwayStore ledAway;
     /**
      * A relaxed save has been committed and no complete checkpoint from {@link #syncRelaxed()} has
      * followed it yet. Only that checkpoint clears this. A later synced commit usually puts the
@@ -166,6 +167,7 @@ public final class HusbandryRepository {
         migrateSchema();
         ownership = new HusbandryOwnershipStore(database);
         property = new HusbandryProperty(database);
+        ledAway = new HusbandryLedAwayStore(database, this::relaxed);
     }
 
     private void migrateSchema() {
@@ -311,7 +313,8 @@ public final class HusbandryRepository {
      * server thread costs. A crash or kill of the server process still loses nothing, because the
      * commit already reached the operating system. {@link #syncRelaxed()} puts it on disk, and the
      * once-a-minute husbandry tick calls that, so an operating-system crash or power loss can only
-     * roll back relaxed saves made since then. Every other write keeps {@code synchronous=FULL}.
+     * roll back relaxed saves made since then. Led away animals are saved the same way; every other
+     * write keeps {@code synchronous=FULL}.
      */
     public void saveLoaded(Collection<HusbandryAnimal> animals, Map<UUID, byte[]> snapshots, long savedAt,
             boolean relaxed) {
@@ -324,15 +327,20 @@ public final class HusbandryRepository {
             writeAnimals(connection, valid);
             writeSnapshots(connection, copies, savedAt);
         };
+        if (relaxed) {
+            relaxed(work);
+        } else {
+            // Relaxed saves before this stay marked: this commit syncs the log only if it
+            // changes a page, and rows written again unchanged change none.
+            database.runTransaction(work);
+        }
+    }
+
+    /** One transaction committed without its own disk sync, as {@link #saveLoaded} describes. */
+    private void relaxed(Consumer<Connection> work) {
         // One lock for the level change, the transaction and the change back: no other thread's
         // write can run between them and be committed without its sync.
         synchronized (database) {
-            if (!relaxed) {
-                // Relaxed saves before this stay marked: this commit syncs the log only if it
-                // changes a page, and rows written again unchanged change none.
-                database.runTransaction(work);
-                return;
-            }
             Throwable failure = null;
             try {
                 // Inside the try: a switch that fails after it took effect is undone below as well.
@@ -439,6 +447,7 @@ public final class HusbandryRepository {
             return;
         }
         mutateOwnership(() -> executeUpdate(DELETE_ANIMAL, uuid.toString()));
+        ledAway.dead(uuid);
     }
 
     private void mutateOwnership(Runnable change) {

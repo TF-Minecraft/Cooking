@@ -48,6 +48,15 @@ stats-revision: "1"
 # Respawn an owned animal from its last snapshot when a crash or forced stop loses it from the world save.
 restore-lost-animals: true
 
+# An animal led away by somebody who neither owns it nor shares a guild with its owner.
+led-away:
+  # From this many blocks on, its owners no longer see it on /animals until one of them leads or clicks it. 0 = never.
+  distance: 16
+  # How long after that they hear which way it went.
+  note-delay: 30m
+  # How long a piece of lead lies where it was taken from. 0s = none.
+  trace: 6h
+
 breeding:
   # Bigger = larger gene bump per generation.
   genetic-variance-multiplier: 0.2
