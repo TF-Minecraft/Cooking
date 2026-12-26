@@ -84,6 +84,10 @@ public final class HusbandryLoader {
         HusbandryConfig.setStatsRevision(config.getString("stats-revision", "1"));
         HusbandryConfig.setEnabled(config.getBoolean("enabled", true));
         HusbandryConfig.setRestoreLostAnimals(config.getBoolean("restore-lost-animals", true));
+        HusbandryConfig.setLedAway(
+                config.getDouble("led-away.distance", 16),
+                HusbandryDuration.parseSeconds(config, "led-away.note-delay", null, 1, 1800),
+                HusbandryDuration.parseSeconds(config, "led-away.trace", null, 1, 21600));
         HusbandryConfig.setProfessionExp(
                 config.getString("profession", "farming"),
                 parseExpBracket(config.getConfigurationSection("exp"), 6, 8));

@@ -65,7 +65,7 @@ class HusbandryRosterTest {
                 new HusbandryOwned(bess, "owner"),
                 new HusbandryOwned(ham, "owner"),
                 new HusbandryOwned(woolly, "owner")), 15, 1_000L,
-                uuid -> !uuid.equals(woolly.uuid())));
+                uuid -> !uuid.equals(woolly.uuid()), 0));
 
         assertEquals(List.of(
                 "Your character's animals (3)",

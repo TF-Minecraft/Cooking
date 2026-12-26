@@ -34,7 +34,7 @@ class TextsTest {
     private static final Set<String> SETTINGS = Set.of("text", "subtitle", "type", "theme", "prefix", "channel", "sound");
     /** The roster texts that are a chat line. The others are parts of one, and those of inspect are the animal menu. */
     private static final Set<String> SENT_ROSTER = Set.of("roster.own-title", "roster.title", "roster.none",
-            "roster.how-to-claim", "roster.none-other", "roster.row");
+            "roster.how-to-claim", "roster.none-other", "roster.row", "roster.gone");
     private static final YamlConfiguration SHIPPED = YamlConfiguration.loadConfiguration(new InputStreamReader(
             TextsTest.class.getResourceAsStream("/messages.yml"), StandardCharsets.UTF_8));
 
