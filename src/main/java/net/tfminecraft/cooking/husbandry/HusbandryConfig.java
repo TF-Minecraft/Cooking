@@ -51,6 +51,9 @@ public final class HusbandryConfig {
     private static String statsRevision = "1";
     private static boolean enabled = true;
     private static boolean restoreLostAnimals = true;
+    private static double ledAwayDistance = 16;
+    private static int ledAwayNoteSeconds = 1800;
+    private static int ledAwayTraceSeconds = 21600;
     private static List<HusbandryAmountBand> amountBands = List.of();
     private static double mountSpeedMinPct = 0.40;
     private static double mountSpeedGeneticsPct = 0.30;
@@ -165,6 +168,25 @@ public final class HusbandryConfig {
 
     public static boolean enabled() {
         return enabled;
+    }
+
+    /** Blocks, how long the owners hear nothing, how long the trace lies there. No distance turns it off. */
+    public static void setLedAway(double distance, int noteSeconds, int traceSeconds) {
+        ledAwayDistance = Math.max(0, distance);
+        ledAwayNoteSeconds = Math.max(0, noteSeconds);
+        ledAwayTraceSeconds = Math.max(0, traceSeconds);
+    }
+
+    public static double ledAwayDistance() {
+        return ledAwayDistance;
+    }
+
+    public static int ledAwayNoteSeconds() {
+        return ledAwayNoteSeconds;
+    }
+
+    public static int ledAwayTraceSeconds() {
+        return ledAwayTraceSeconds;
     }
 
     public static void setRestoreLostAnimals(boolean enabled) {

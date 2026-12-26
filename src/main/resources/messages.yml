@@ -641,6 +641,10 @@ animals:
   newborn-claim:
     type: info
     text: "Before you leave, right-click each one with an Ownership Token renamed on an anvil. See <accent>/animals</accent> for your free places."
+  # The owners hear this a while after somebody led their animal away. Never names a place or a player.
+  led-away:
+    type: info
+    text: "<hint><i>{animal} is gone. Rope marks lead {direction}."
   owned-count:
     type: info
     text: "You own <val>{count}/{max}</val> animals. See <accent>/animals</accent>."
@@ -770,6 +774,10 @@ roster:
   how-to-claim:
     type: info
     text: "Claim one with a named Ownership Token."
+  # Animals somebody led away are not listed, only counted.
+  gone:
+    type: info
+    text: "No longer where you left them: <val>{count}</val>"
   none-other:
     type: info
     text: "<val>{player}</val> does not own any animals."
@@ -791,6 +799,16 @@ roster:
   coordinates: "<val>{x}, {y}, {z}"
   coordinates-hover: "<hint>Click to copy coordinates"
   no-place: "<i>location not recorded yet"
+  # Parts of animals.led-away: an animal without a name of its own, and the way it went.
+  your-animal: "Your {species}"
+  north: "north"
+  northeast: "northeast"
+  east: "east"
+  southeast: "southeast"
+  south: "south"
+  southwest: "southwest"
+  west: "west"
+  northwest: "northwest"
 
 # The animal menu. The title uses the darker colours for light backgrounds.
 inspect:

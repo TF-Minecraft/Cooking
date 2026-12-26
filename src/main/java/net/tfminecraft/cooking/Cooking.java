@@ -36,6 +36,7 @@ import net.tfminecraft.cooking.husbandry.HusbandryDeathListener;
 import net.tfminecraft.cooking.husbandry.HusbandryHarvestListener;
 import net.tfminecraft.cooking.husbandry.HusbandryInspectListener;
 import net.tfminecraft.cooking.husbandry.HusbandryLeashListener;
+import net.tfminecraft.cooking.husbandry.HusbandryLedAway;
 import net.tfminecraft.cooking.husbandry.HusbandryLifecycleListener;
 import net.tfminecraft.cooking.husbandry.HusbandryMountListener;
 import net.tfminecraft.cooking.husbandry.HusbandryNeuterListener;
@@ -398,6 +399,7 @@ public class Cooking extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new HusbandryInspectListener(), this);
             getServer().getPluginManager().registerEvents(new HusbandryMountListener(), this);
             getServer().getPluginManager().registerEvents(new HusbandryLeashListener(), this);
+            getServer().getPluginManager().registerEvents(new HusbandryLedAway(), this);
             getServer().getPluginManager().registerEvents(new HusbandryDamageListener(), this);
         }
         getServer().getPluginManager().registerEvents(new ConversionManager(), this);

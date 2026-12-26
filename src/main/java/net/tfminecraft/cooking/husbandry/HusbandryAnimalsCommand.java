@@ -84,7 +84,12 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
             ownerName = offline.getName() == null ? args[0] : offline.getName();
         }
         List<HusbandryOwned> rows = new ArrayList<>();
+        int gone = 0;
         for (HusbandryOwned owned : self ? repository.listForCharacter(targetCharacter) : repository.listForPlayer(targetId)) {
+            if (self && HusbandryLedAway.isLedAway(owned.animal().uuid())) {
+                gone++;
+                continue;
+            }
             HusbandryAnimal animal = HusbandryEntities.getLoaded(owned.animal().uuid()).orElse(owned.animal());
             Entity live = Bukkit.getEntity(animal.uuid());
             if (live != null) {
@@ -93,7 +98,7 @@ public final class HusbandryAnimalsCommand implements CommandExecutor, TabComple
             rows.add(new HusbandryOwned(animal, owned.role()));
         }
         List<Message> lines = HusbandryRoster.render(ownerName, self, rows, HusbandryConfig.maxAnimals(),
-                System.currentTimeMillis(), HusbandryLocator::isMissing);
+                System.currentTimeMillis(), HusbandryLocator::isMissing, gone);
         if (self) {
             lines.add(1, Texts.get("animals.personal", Arg.text("count", repository.countForPlayer(targetId)),
                     Arg.text("max", HusbandryConfig.maxAnimals())));
