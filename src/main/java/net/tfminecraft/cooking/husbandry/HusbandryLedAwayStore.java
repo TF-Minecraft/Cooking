@@ -3,6 +3,7 @@ package net.tfminecraft.cooking.husbandry;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.rows;
 import static net.tfminecraft.cooking.husbandry.HusbandryOwnershipStore.update;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.database.SqliteDatabase;
@@ -17,7 +19,8 @@ import net.tfminecraft.tlibs.database.SqliteDatabaseException;
 
 /**
  * Animals somebody led away from their owners, and what the owners are still to hear about it. Both are kept in
- * memory and written through, so asking about an animal costs no query.
+ * memory and written through, so asking about an animal costs no query. The writes run on the server thread and so do
+ * not wait for the disk: losing the last minute of them with the power is harmless, a frozen server is not.
  */
 final class HusbandryLedAwayStore {
 
@@ -25,11 +28,13 @@ final class HusbandryLedAwayStore {
     record Note(UUID animal, CharacterRef owner, String name, String type, int direction, long due) {}
 
     private final SqliteDatabase db;
+    private final Consumer<Consumer<Connection>> transaction;
     private final Set<UUID> animals = new HashSet<>();
     private final List<Note> notes = new ArrayList<>();
 
-    HusbandryLedAwayStore(SqliteDatabase db) {
+    HusbandryLedAwayStore(SqliteDatabase db, Consumer<Consumer<Connection>> transaction) {
         this.db = db;
+        this.transaction = transaction;
         db.execute("""
             CREATE TABLE IF NOT EXISTS led_away (
               animal_uuid TEXT PRIMARY KEY REFERENCES animals(uuid) ON DELETE CASCADE,
@@ -74,7 +79,7 @@ final class HusbandryLedAwayStore {
     }
 
     void add(UUID animal, long since, Collection<Note> news) {
-        db.runTransaction(connection -> {
+        transaction.accept(connection -> {
             try {
                 update(connection, """
                         INSERT OR IGNORE INTO led_away (animal_uuid, since)
@@ -101,7 +106,7 @@ final class HusbandryLedAwayStore {
 
     /** An owner has the animal again, so nobody needs to hear that it is gone. */
     void remove(UUID animal) {
-        db.runTransaction(connection -> {
+        transaction.accept(connection -> {
             try {
                 update(connection, "DELETE FROM led_away WHERE animal_uuid = ?", animal.toString());
                 update(connection, "DELETE FROM led_away_notes WHERE animal_uuid = ?", animal.toString());
@@ -119,7 +124,7 @@ final class HusbandryLedAwayStore {
     }
 
     void told(Note note) {
-        db.runTransaction(connection -> {
+        transaction.accept(connection -> {
             try {
                 update(connection, "DELETE FROM led_away_notes WHERE animal_uuid = ? AND character_uuid = ?",
                         note.animal().toString(), note.owner().characterId().toString());
