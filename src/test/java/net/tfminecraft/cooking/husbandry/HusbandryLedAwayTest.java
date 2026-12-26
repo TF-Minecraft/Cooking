@@ -217,6 +217,25 @@ class HusbandryLedAwayTest {
         assertFalse(HusbandryOwnershipService.isLedAway(id));
     }
 
+    @Test void savingItDoesNotWaitForTheDisk() {
+        HusbandryRepository real = HusbandryRepository.open(temp.resolve("saves.db").toFile());
+        try {
+            CharacterRef owner = new CharacterRef(farm.player.getUniqueId(), farm.player.getUniqueId());
+            HusbandryLedAwayStore.Note note = new HusbandryLedAwayStore.Note(id, owner, "Daisy", "COW", 4, now);
+            List<Runnable> saves = List.of(() -> real.ledAway.add(id, now, List.of(note)),
+                    () -> real.ledAway.told(note), () -> real.ledAway.remove(id));
+            for (Runnable save : saves) {
+                assertFalse(real.relaxedPending());
+                save.run();
+                assertTrue(real.relaxedPending());
+                assertEquals(2, real.synchronousLevel(), "ownership still waits");
+                assertTrue(real.syncRelaxed());
+            }
+        } finally {
+            real.closeDatabase();
+        }
+    }
+
     @Test void theMarkAndTheNewsSurviveARestartAndTheNewsTheAnimal() throws Exception {
         steal();
         repo.deleteAnimal(id);
@@ -377,7 +396,8 @@ class HusbandryLedAwayTest {
         assertThrows(SqliteDatabaseException.class, () -> repo.ledAway.remove(id));
         assertThrows(SqliteDatabaseException.class, () -> repo.ledAway.told(note));
         repo.ownershipDatabase().execute("CREATE VIEW led_away AS SELECT 1 AS other");
-        assertThrows(SqliteDatabaseException.class, () -> new HusbandryLedAwayStore(repo.ownershipDatabase()));
+        assertThrows(SqliteDatabaseException.class, () -> new HusbandryLedAwayStore(repo.ownershipDatabase(),
+                repo.ownershipDatabase()::runTransaction));
     }
 
     @Test void nobodyIsAThiefWhileGuildRecordsCannotTell() {
