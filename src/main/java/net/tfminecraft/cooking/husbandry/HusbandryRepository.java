@@ -441,6 +441,7 @@ public final class HusbandryRepository {
             return;
         }
         mutateOwnership(() -> executeUpdate(DELETE_ANIMAL, uuid.toString()));
+        ledAway.dead(uuid);
     }
 
     private void mutateOwnership(Runnable change) {
