@@ -24,7 +24,7 @@ public final class HusbandryRoster {
             List<HusbandryOwned> owned,
             int maxAnimals,
             long nowMillis) {
-        return render(ownerName, self, owned, maxAnimals, nowMillis, uuid -> false);
+        return render(ownerName, self, owned, maxAnimals, nowMillis, uuid -> false, 0);
     }
 
     public static List<Message> render(
@@ -33,14 +33,21 @@ public final class HusbandryRoster {
             List<HusbandryOwned> owned,
             int maxAnimals,
             long nowMillis,
-            Predicate<UUID> missing) {
+            Predicate<UUID> missing,
+            int gone) {
         List<HusbandryOwned> rows = owned == null ? List.of() : owned;
         Arg count = Arg.text("count", rows.size());
         Arg player = Arg.text("player", plain(ownerName));
         List<Message> lines = new ArrayList<>();
         lines.add(self ? Texts.get("roster.own-title", count)
                 : Texts.get("roster.title", player, count, Arg.text("max", Math.max(1, maxAnimals))));
+        if (gone > 0) {
+            lines.add(Texts.get("roster.gone", Arg.text("count", gone)));
+        }
         if (rows.isEmpty()) {
+            if (gone > 0) {
+                return lines;
+            }
             if (self) {
                 lines.add(Texts.get("roster.none"));
                 lines.add(Texts.get("roster.how-to-claim"));

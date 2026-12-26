@@ -90,6 +90,23 @@ public final class HusbandryOwnershipService {
         return repository.hasAnyOwner(animalUuid);
     }
 
+    /** The guild that owns the animal, or null. Magic asks this by reflection. */
+    public static UUID guildOf(UUID animalUuid) {
+        HusbandryRepository repository = HusbandryEntities.repository();
+        HusbandryProperty.Asset asset = repository == null ? null : repository.property.title(animalUuid).asset();
+        return asset == null ? null : asset.guild();
+    }
+
+    /** Whether the player's character may use the animal: an owner, a co-owner or a guild member. Magic asks this too. */
+    public static boolean isKeeper(Player player, UUID animalUuid) {
+        return canUse(player, animalUuid);
+    }
+
+    /** Whether its owners lost track of the animal and were told so. Magic asks this by reflection. */
+    public static boolean isLedAway(UUID animalUuid) {
+        return HusbandryLedAway.isLedAway(animalUuid);
+    }
+
     public static List<HusbandryOwner> listOwners(UUID animalUuid) {
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
@@ -149,6 +166,7 @@ public final class HusbandryOwnershipService {
                 animal.setState(state);
                 throw ex;
             }
+            HusbandryLedAway.found(id);
             if (entity != null && entity.isValid()) HusbandryStateDisplay.sync(entity, animal);
             return Result.OK;
         }

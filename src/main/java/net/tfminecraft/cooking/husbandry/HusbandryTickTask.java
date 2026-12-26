@@ -37,6 +37,7 @@ public final class HusbandryTickTask {
         }
         waitingTicks = 0;
         ticks = 0;
+        HusbandryLedAway.start();
         taskId = Bukkit.getScheduler().runTaskTimer(
                 Cooking.plugin, HusbandryTickTask::pulse, 1, 1).getTaskId();
     }
@@ -48,6 +49,7 @@ public final class HusbandryTickTask {
         Bukkit.getScheduler().cancelTask(taskId);
         taskId = -1;
         queue.clear();
+        HusbandryLedAway.clear();
         // A reload starts the minute over: sync what waits now, not up to two minutes from the last tick.
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository != null) {
@@ -78,9 +80,11 @@ public final class HusbandryTickTask {
                         && !HusbandryOwnershipService.isStaff(player)
                         && !HusbandryOwnershipService.canUse(player, mount.getUniqueId(), false)) player.leaveVehicle();
             }
+            HusbandryLedAway.second();
         }
         if (ticks >= PERIOD_TICKS) {
             ticks = 0;
+            HusbandryLedAway.minute();
             HusbandryEntities.retryReceipts();
             for (var animal : HusbandryEntities.snapshotLoaded()) queue.add(animal.uuid());
         } else if (queue.isEmpty()) return;

@@ -125,6 +125,7 @@ public final class HusbandryRepository {
     private final SqliteDatabase database;
     private HusbandryOwnershipStore ownership;
     HusbandryProperty property;
+    HusbandryLedAwayStore ledAway;
     /**
      * A relaxed save has been committed and no complete checkpoint from {@link #syncRelaxed()} has
      * followed it yet. Only that checkpoint clears this. A later synced commit usually puts the
@@ -166,6 +167,7 @@ public final class HusbandryRepository {
         migrateSchema();
         ownership = new HusbandryOwnershipStore(database);
         property = new HusbandryProperty(database);
+        ledAway = new HusbandryLedAwayStore(database);
     }
 
     private void migrateSchema() {
