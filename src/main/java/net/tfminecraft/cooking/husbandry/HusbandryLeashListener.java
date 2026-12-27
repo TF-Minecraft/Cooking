@@ -116,7 +116,7 @@ public final class HusbandryLeashListener implements Listener {
         Player player = event.getPlayer();
         // Right-clicking a hitch while leading a mob within vanilla's attach range attaches it instead of untieing.
         if (hasAttachableLedEntity(player, hitch)) {
-            if (hasBlockedAttachableOwnedEntity(player, hitch)) {
+            if (!hasAllowedAttachableLedEntity(player, hitch)) {
                 event.setCancelled(true);
             }
             return;
@@ -268,14 +268,16 @@ public final class HusbandryLeashListener implements Listener {
         return false;
     }
 
-    private static boolean hasBlockedAttachableOwnedEntity(Player player, LeashHitch hitch) {
+    private static boolean hasAllowedAttachableLedEntity(Player player, LeashHitch hitch) {
         for (Entity nearby : hitch.getNearbyEntities(HITCH_ATTACH_RADIUS, HITCH_ATTACH_RADIUS, HITCH_ATTACH_RADIUS)) {
-            if (nearby instanceof LivingEntity living
-                    && living.isLeashed()
-                    && player.equals(living.getLeashHolder())
-                    && HusbandryOwnershipService.hasAnyOwner(living.getUniqueId())
-                    && !canBypassTiedProtection(player, living)) {
-                return true;
+            if (nearby instanceof io.papermc.paper.entity.Leashable leashable
+                    && leashable.isLeashed()
+                    && player.equals(leashable.getLeashHolder())) {
+                if (!(nearby instanceof LivingEntity living)
+                        || !HusbandryOwnershipService.hasAnyOwner(living.getUniqueId())
+                        || canBypassTiedProtection(player, living)) {
+                    return true;
+                }
             }
         }
         return false;

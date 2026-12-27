@@ -314,6 +314,21 @@ class HusbandryLeashListenerTest {
             listener.protectLeash(hitchOwnLed);
             assertTrue(hitchOwnLed.isCancelled());
 
+            // Mixed group (an unowned animal + a protected owned animal): hitch click proceeds so the unowned animal
+            // can attach, while protectLeash still rejects the protected owned animal individually.
+            Cow wildLedCow = animal(Cow.class, EntityType.COW, null, true, stranger);
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(ledCow, wildLedCow));
+            var mixedHitchClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(mixedHitchClick);
+            assertFalse(mixedHitchClick.isCancelled());
+            var mixedProtectedLeash = new PlayerLeashEntityEvent(ledCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(mixedProtectedLeash);
+            assertTrue(mixedProtectedLeash.isCancelled());
+            var mixedWildLeash = new PlayerLeashEntityEvent(wildLedCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(mixedWildLeash);
+            assertFalse(mixedWildLeash.isCancelled());
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(ledCow));
+
             // Eligible Blood Magic mage (off-cooldown) or owner can tie and untie on a fence hitch.
             FakeBloodBridge.allow = true;
             var bloodHitchClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
