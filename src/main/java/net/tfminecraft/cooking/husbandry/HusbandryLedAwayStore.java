@@ -7,9 +7,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -29,7 +29,7 @@ final class HusbandryLedAwayStore {
 
     private final SqliteDatabase db;
     private final Consumer<Consumer<Connection>> transaction;
-    private final Set<UUID> animals = new HashSet<>();
+    private final Map<UUID, Long> animals = new HashMap<>();
     private final List<Note> notes = new ArrayList<>();
 
     HusbandryLedAwayStore(SqliteDatabase db, Consumer<Consumer<Connection>> transaction) {
@@ -52,8 +52,8 @@ final class HusbandryLedAwayStore {
     private void load() {
         synchronized (db) {
             try {
-                for (String[] row : rows(db.getConnection(), "SELECT animal_uuid FROM led_away")) {
-                    animals.add(UUID.fromString(row[0]));
+                for (String[] row : rows(db.getConnection(), "SELECT animal_uuid, since FROM led_away")) {
+                    animals.put(UUID.fromString(row[0]), Long.parseLong(row[1]));
                 }
                 for (String[] row : rows(db.getConnection(), """
                         SELECT animal_uuid, account_uuid, character_uuid, name, type, direction, due_at
@@ -70,7 +70,12 @@ final class HusbandryLedAwayStore {
     }
 
     boolean contains(UUID animal) {
-        return animals.contains(animal);
+        return animals.containsKey(animal);
+    }
+
+    /** Epoch millis when the animal was first marked led away, or 0 if not led away. */
+    long since(UUID animal) {
+        return animals.getOrDefault(animal, 0L);
     }
 
     /** Everything still to be told, oldest first. */
@@ -99,7 +104,7 @@ final class HusbandryLedAwayStore {
                 throw new SqliteDatabaseException("Cannot record a led away animal", ex);
             }
         });
-        animals.add(animal);
+        animals.putIfAbsent(animal, since);
         notes.removeIf(note -> note.animal().equals(animal));
         notes.addAll(news);
     }

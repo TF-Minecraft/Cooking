@@ -439,4 +439,31 @@ class HusbandryLedAwayTest {
         assertEquals(2, HusbandryLedAway.direction(from, new Location(farm.world, -9, 0, 0)));
         assertEquals(5, HusbandryLedAway.direction(from, new Location(farm.world, 9, 0, -9)));
     }
+
+    @Test void ledAwaySincePersistsAndHidesWallNametagUntilFound() {
+        HusbandryAnimal record = HusbandryEntities.lookup(id).orElseThrow();
+        record.setHungrySince(now);
+        HusbandryStateDisplay.sync(cow, record);
+        assertTrue(cow.isCustomNameVisible(), "afflicted farm animal shows nametag normally");
+        assertEquals(0L, HusbandryOwnershipService.ledAwaySince(id));
+
+        steal();
+        long stolenAt = now;
+        assertEquals(stolenAt, HusbandryOwnershipService.ledAwaySince(id));
+        assertFalse(cow.isCustomNameVisible(), "led-away animal hides through-wall nametag");
+
+        // Reloading the store from SQLite preserves the original led-away timestamp.
+        HusbandryLedAwayStore reloaded = new HusbandryLedAwayStore(repo.ownershipDatabase(),
+                repo.ownershipDatabase()::runTransaction);
+        assertEquals(stolenAt, reloaded.since(id));
+
+        // Re-syncing while led away keeps the nametag hidden.
+        HusbandryStateDisplay.sync(cow, record);
+        assertFalse(cow.isCustomNameVisible());
+
+        // Once the owner finds the animal, ledAwaySince resets and the afflicted nametag returns.
+        click(farm.player, EquipmentSlot.HAND);
+        assertEquals(0L, HusbandryOwnershipService.ledAwaySince(id));
+        assertTrue(cow.isCustomNameVisible(), "found afflicted animal shows nametag again");
+    }
 }
