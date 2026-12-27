@@ -107,6 +107,11 @@ public final class HusbandryOwnershipService {
         return HusbandryLedAway.isLedAway(animalUuid);
     }
 
+    /** Epoch millis when an outsider first led the animal away, or 0 if not led away. Magic asks this by reflection. */
+    public static long ledAwaySince(UUID animalUuid) {
+        return HusbandryLedAway.ledAwaySince(animalUuid);
+    }
+
     public static List<HusbandryOwner> listOwners(UUID animalUuid) {
         HusbandryRepository repository = HusbandryEntities.repository();
         if (repository == null) {
