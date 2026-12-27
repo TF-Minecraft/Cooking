@@ -303,12 +303,51 @@ class HusbandryLeashListenerTest {
             listener.auditHitchInteract(attachClick);
             assertEquals(1, logs.size());
 
-            // Non-owner tying an owned animal they are currently holding to a fence hitch is allowed.
+            // Non-owner tying an owned animal they are currently holding to a fence hitch is blocked unless eligible,
+            // so nobody can lock an animal to a fence they cannot untie.
             UUID cowId = ledCow.getUniqueId();
             ownedByOther(ownership, cowId, stranger);
+            var blockedHitchClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(blockedHitchClick);
+            assertTrue(blockedHitchClick.isCancelled());
             var hitchOwnLed = new PlayerLeashEntityEvent(ledCow, hitch, stranger, EquipmentSlot.HAND);
             listener.protectLeash(hitchOwnLed);
-            assertFalse(hitchOwnLed.isCancelled());
+            assertTrue(hitchOwnLed.isCancelled());
+
+            // Mixed group (an unowned animal + a protected owned animal): hitch click proceeds so the unowned animal
+            // can attach, while protectLeash still rejects the protected owned animal individually.
+            Cow wildLedCow = animal(Cow.class, EntityType.COW, null, true, stranger);
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(ledCow, wildLedCow));
+            var mixedHitchClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(mixedHitchClick);
+            assertFalse(mixedHitchClick.isCancelled());
+            var mixedProtectedLeash = new PlayerLeashEntityEvent(ledCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(mixedProtectedLeash);
+            assertTrue(mixedProtectedLeash.isCancelled());
+            var mixedWildLeash = new PlayerLeashEntityEvent(wildLedCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(mixedWildLeash);
+            assertFalse(mixedWildLeash.isCancelled());
+            when(hitch.getNearbyEntities(7.0, 7.0, 7.0)).thenReturn(List.of(ledCow));
+
+            // Eligible Blood Magic mage (off-cooldown) or owner can tie and untie on a fence hitch.
+            FakeBloodBridge.allow = true;
+            var bloodHitchClick = new PlayerInteractEntityEvent(stranger, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(bloodHitchClick);
+            assertFalse(bloodHitchClick.isCancelled());
+            var bloodHitchLed = new PlayerLeashEntityEvent(ledCow, hitch, stranger, EquipmentSlot.HAND);
+            listener.protectLeash(bloodHitchLed);
+            assertFalse(bloodHitchLed.isCancelled());
+            FakeBloodBridge.allow = false;
+
+            Player owner = player("Owner", Material.LEAD, Material.AIR, false);
+            ownership.when(() -> HusbandryOwnershipService.canManage(owner, cowId)).thenReturn(true);
+            when(ledCow.getLeashHolder()).thenReturn(owner);
+            var ownerHitchClick = new PlayerInteractEntityEvent(owner, hitch, EquipmentSlot.HAND);
+            listener.protectHitchInteract(ownerHitchClick);
+            assertFalse(ownerHitchClick.isCancelled());
+            var ownerHitchLed = new PlayerLeashEntityEvent(ledCow, hitch, owner, EquipmentSlot.HAND);
+            listener.protectLeash(ownerHitchLed);
+            assertFalse(ownerHitchLed.isCancelled());
         }
     }
 

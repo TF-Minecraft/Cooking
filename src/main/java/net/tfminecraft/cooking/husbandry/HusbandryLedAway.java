@@ -87,6 +87,13 @@ public final class HusbandryLedAway implements Listener {
                 && (thefts.containsKey(animal) || store.contains(animal));
     }
 
+    static long ledAwaySince(UUID animal) {
+        HusbandryLedAwayStore store = store();
+        if (animal == null || store == null || HusbandryConfig.ledAwayDistance() <= 0) return 0L;
+        Theft pending = thefts.get(animal);
+        return pending != null ? pending.at() : store.since(animal);
+    }
+
     static NamespacedKey traceKey() {
         return new NamespacedKey(Cooking.plugin, "led_away_trace");
     }
@@ -150,11 +157,15 @@ public final class HusbandryLedAway implements Listener {
         walks.remove(animal);
         thefts.remove(animal);
         HusbandryLedAwayStore store = store();
-        if (store == null || !store.contains(animal)) return;
-        try {
-            store.remove(animal);
-        } catch (SqliteDatabaseException ex) {
-            Bukkit.getLogger().severe("[Cooking] Failed to mark " + animal + " as found: " + ex.getMessage());
+        if (store != null && store.contains(animal)) {
+            try {
+                store.remove(animal);
+            } catch (SqliteDatabaseException ex) {
+                Bukkit.getLogger().severe("[Cooking] Failed to mark " + animal + " as found: " + ex.getMessage());
+            }
+        }
+        if (Bukkit.getServer() != null && Bukkit.getEntity(animal) instanceof LivingEntity living) {
+            HusbandryEntities.lookup(animal).ifPresent(record -> HusbandryStateDisplay.sync(living, record));
         }
     }
 
@@ -208,6 +219,7 @@ public final class HusbandryLedAway implements Listener {
                 .map(owner -> new HusbandryLedAwayStore.Note(id, owner, name, type, direction, due)).toList();
         thefts.put(id, new Theft(now, notes));
         trace(from, now);
+        HusbandryEntities.lookup(id).ifPresent(record -> HusbandryStateDisplay.sync(animal, record));
     }
 
     /** Its owner and co-owners, and for a guild's animal the member who claimed it. */
