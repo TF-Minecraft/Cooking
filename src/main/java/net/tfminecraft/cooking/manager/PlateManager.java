@@ -77,7 +77,6 @@ public class PlateManager implements Listener{
             if(fi == null) continue;
             item = ItemUpdater.updateItem(item, fi, f.getId());
             if(item == null || item.getType().isAir()) continue;
-            slot.setCurrentItem(item);
             slot.forceModel(item);
             changed = true;
         }

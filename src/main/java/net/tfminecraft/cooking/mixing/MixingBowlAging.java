@@ -82,6 +82,7 @@ public final class MixingBowlAging {
         }
 
         FoodItem probe = new FoodItem(doughTemplate);
+        probe.setOrigin("Wheat");
         applyElapsedRising(probe, readyAt, now);
 
         TagTrack rising = probe.getTagTrack(DoughRising.TRACK);

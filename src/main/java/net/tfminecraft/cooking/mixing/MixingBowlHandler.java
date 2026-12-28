@@ -614,7 +614,11 @@ public class MixingBowlHandler implements Listener {
         CompositionApplier.apply(dough, composed);
         MixingBowlAging.applyElapsedRising(dough, MixingBowlState.getDoughReadyAt(furniture), System.currentTimeMillis());
 
-        return ItemBuilder.buildComposedWithQuality(dough, quality);
+        ItemStack built = ItemBuilder.buildComposedWithQuality(dough, quality);
+        if (built == null || built.getType() == Material.DIRT) {
+            return null;
+        }
+        return built;
 
     }
 

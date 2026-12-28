@@ -191,4 +191,20 @@ class MixingBowlAgingTest {
             net.tfminecraft.cooking.loader.TrackLoader.oList = savedTracks;
         }
     }
+
+    @Test
+    void buildDoughRejectsDirtFallbackSoTakePreservesBowlBatch() {
+        MixingBowlState.setStage(s.f, MixingBowlStage.DOUGH_READY);
+        MixingBowlState.setDoughReadyAt(s.f, System.currentTimeMillis());
+        e.builder.when(() -> net.tfminecraft.cooking.utils.ItemBuilder.buildComposedWithQuality(any(), anyInt()))
+                .thenReturn(new ItemStack(Material.DIRT));
+
+        net.tfminecraft.interactiblefurniture.events.FurnitureSlotItemTakeEvent take =
+                new net.tfminecraft.interactiblefurniture.events.FurnitureSlotItemTakeEvent(
+                        e.player, s.f, s.define(MixingBowlSlots.DOUGH), new ItemStack(Material.CLAY_BALL));
+        new MixingBowlHandler().onTake(take);
+
+        assertTrue(take.isCancelled());
+        assertEquals(MixingBowlStage.DOUGH_READY, MixingBowlState.getStage(s.f));
+    }
 }
