@@ -99,7 +99,7 @@ public final class MixingBowlAging {
             return false;
         }
         ItemStack visual = model.apply(furniture.getId(), new ItemStack(Material.PAPER));
-        if (visual == null || visual.getType().isAir()) {
+        if (visual == null || visual.getType().isAir() || visual.getType() == Material.DIRT) {
             return false;
         }
 

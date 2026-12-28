@@ -32,6 +32,7 @@ import net.tfminecraft.cooking.liquid.*;
 import net.tfminecraft.cooking.loader.*;
 import net.tfminecraft.cooking.manager.*;
 import net.tfminecraft.cooking.milling.*;
+import net.tfminecraft.cooking.mixing.MixingBowlAging;
 import net.tfminecraft.cooking.mixing.MixingBowlHandler;
 import net.tfminecraft.cooking.nutrition.NutritionDrainTask;
 import net.tfminecraft.cooking.nutrition.SaturationGuard;
@@ -80,7 +81,7 @@ class CookingLifecycleTest {
                 NamingLoader.class, QualityConfigLoader.class, CompositionConfigLoader.class,
                 PermissionEffectsLoader.class, FarmingLoader.class, CropsLoader.class, HusbandryLoader.class,
                 TagManager.class, LegacyFishScan.class, CookingManager.class, PlateManager.class,
-                MixingBowlHandler.class, ButterChurnHandler.class, LiquidContainerHandler.class,
+                MixingBowlHandler.class, MixingBowlAging.class, ButterChurnHandler.class, LiquidContainerHandler.class,
                 MeatHookHandler.class, SausageMakerHandler.class, BakingTrayLoader.class,
                 MillingRecipeLoader.class, BakingTrayHandler.class, MillingStoneHandler.class,
                 TroughHandler.class, TroughAging.class, BakingTrayAging.class, OvenCavityManager.class,
@@ -208,6 +209,7 @@ class CookingLifecycleTest {
         verify(built(MeatHookHandler.class)).start();
         verify(built(BakingTrayAging.class)).start();
         verify(built(TroughAging.class)).start();
+        verify(built(MixingBowlAging.class)).start();
         verify(built(OvenCavityManager.class)).start();
         verify(built(OvenLifecycleHandler.class)).resumeLoadedOvens();
         verify(built(CraftingManager.class)).resumeLoadedStations();

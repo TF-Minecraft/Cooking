@@ -142,4 +142,53 @@ class MixingBowlAgingTest {
         MixingBowlState.clear(s.f);
         assertNull(MixingBowlState.getDoughReadyAt(s.f));
     }
+
+    @Test
+    void schedulerAndGuardBranchesHandleNonBowlsMissingAssetsAndDirtFallback() {
+        // Non-bowl furniture and non-ready bowls are skipped cleanly.
+        e.station("chair");
+        MixingBowlState.setStage(s.f, MixingBowlStage.EMPTY);
+        aging.tick(1_000_000L);
+
+        // Ready bowl scheduled via start() ticks on the Bukkit scheduler.
+        MixingBowlState.setStage(s.f, MixingBowlStage.DOUGH_READY);
+        MixingBowlState.setDoughReadyAt(s.f, System.currentTimeMillis());
+        PlacedSlot slot = s.f.getOrCreatePlacedSlot(MixingBowlSlots.DOUGH);
+        aging.start();
+        e.server.getScheduler().performTicks(20);
+        verify(slot, times(1)).forceModel(argThat(stack -> stack.getType() == Material.CLAY_BALL));
+
+        // forget() clears cached stage so next tick refreshes; null is ignored.
+        MixingBowlAging.forget(null);
+        MixingBowlAging.forget(s.f);
+
+        // Failed ItemsAdder lookup returning DIRT is rejected and retried on the next tick.
+        when(e.itemApi.getCreator().getItemFromPath("v.clay_ball")).thenReturn(new ItemStack(Material.DIRT));
+        assertFalse(aging.ageBowl(s.f, MixingBowlState.getDoughReadyAt(s.f)));
+        verify(slot, times(1)).forceModel(any());
+
+        when(e.itemApi.getCreator().getItemFromPath("v.clay_ball")).thenAnswer(inv -> new ItemStack(Material.CLAY_BALL));
+        assertTrue(aging.ageBowl(s.f, MixingBowlState.getDoughReadyAt(s.f)));
+        verify(slot, times(2)).forceModel(argThat(stack -> stack.getType() == Material.CLAY_BALL));
+
+        // Missing model or missing dough template returns false safely.
+        MixingBowlAging.forget(s.f);
+        FoodItem noModelDough = new FoodItem("dough", new YamlConfiguration());
+        e.templates.put("dough", noModelDough);
+        assertFalse(aging.ageBowl(s.f, MixingBowlState.getDoughReadyAt(s.f)));
+
+        e.templates.remove("dough");
+        assertFalse(aging.ageBowl(s.f, MixingBowlState.getDoughReadyAt(s.f)));
+
+        // Missing rising track returns without modifying dough.
+        List<net.tfminecraft.cooking.item.tag.TagTrack> savedTracks = net.tfminecraft.cooking.loader.TrackLoader.oList;
+        try {
+            net.tfminecraft.cooking.loader.TrackLoader.oList = List.of();
+            FoodItem probe = new FoodItem("dough", new YamlConfiguration());
+            MixingBowlAging.applyElapsedRising(probe, 1_000_000L, 1_030_000L);
+            assertFalse(probe.hasTagTrack(DoughRising.TRACK));
+        } finally {
+            net.tfminecraft.cooking.loader.TrackLoader.oList = savedTracks;
+        }
+    }
 }
