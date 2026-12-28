@@ -82,6 +82,7 @@ import net.tfminecraft.cooking.liquid.LiquidContainerHandler;
 import net.tfminecraft.cooking.hook.MeatHookHandler;
 import net.tfminecraft.cooking.sausagemaker.SausageMakerHandler;
 import net.tfminecraft.cooking.milling.MillingStoneHandler;
+import net.tfminecraft.cooking.mixing.MixingBowlAging;
 import net.tfminecraft.cooking.mixing.MixingBowlHandler;
 import net.tfminecraft.cooking.heat.HeatPickupGuard;
 import net.tfminecraft.cooking.mmoitems.MMOItemsSupport;
@@ -132,6 +133,7 @@ public class Cooking extends JavaPlugin {
     private final CookingManager cookingManager = new CookingManager();
     private final PlateManager plateManager = new PlateManager();
     private final MixingBowlHandler mixingBowlHandler = new MixingBowlHandler();
+    private final MixingBowlAging mixingBowlAging = new MixingBowlAging();
     private final ButterChurnHandler butterChurnHandler = new ButterChurnHandler();
     private final LiquidContainerHandler liquidContainerHandler = new LiquidContainerHandler();
     private final MeatHookHandler meatHookHandler = new MeatHookHandler();
@@ -193,6 +195,7 @@ public class Cooking extends JavaPlugin {
             meatHookHandler.start();
             bakingTrayAging.start();
             troughAging.start();
+            mixingBowlAging.start();
             ovenCavityManager.start();
             ovenLifecycleHandler.resumeLoadedOvens();
             craftingManager.resumeLoadedStations();

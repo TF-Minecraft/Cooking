@@ -57,6 +57,8 @@ public final class MixingBowlState {
 
     public static final String VAR_FRUIT_LINEAGE = "mixing.fruitLineage";
 
+    public static final String VAR_DOUGH_READY_AT = "mixing.doughReadyAt";
+
 
 
     private MixingBowlState() {}
@@ -368,6 +370,18 @@ public final class MixingBowlState {
         return lineages;
     }
 
+    public static Long getDoughReadyAt(Furniture furniture) {
+        Object value = furniture.getVariables().get(VAR_DOUGH_READY_AT);
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return null;
+    }
+
+    public static void setDoughReadyAt(Furniture furniture, long epochMillis) {
+        furniture.getVariables().put(VAR_DOUGH_READY_AT, epochMillis);
+    }
+
 
 
     public static void clear(Furniture furniture) {
@@ -398,6 +412,7 @@ public final class MixingBowlState {
         furniture.getVariables().remove(VAR_SUGAR_ORIGIN);
         furniture.getVariables().remove(VAR_SUGAR_LINEAGE);
         furniture.getVariables().remove(VAR_FRUIT_LINEAGE);
+        furniture.getVariables().remove(VAR_DOUGH_READY_AT);
 
     }
 

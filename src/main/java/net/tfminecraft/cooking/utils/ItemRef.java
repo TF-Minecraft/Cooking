@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 
+import net.tfminecraft.cooking.mixing.MixingBowlAging;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import net.tfminecraft.tlibs.objects.api.subapi.ItemCreator;
@@ -58,6 +59,7 @@ public class ItemRef {
     public static void clearCache() {
         templates = null;
         SlotAging.forgetAll();
+        MixingBowlAging.forgetAll();
     }
 
     /** Turns template keeping on or off; either way the kept templates are dropped. */
