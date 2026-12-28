@@ -174,6 +174,8 @@ public class MixingBowlHandler implements Listener {
 
         MixingBowlState.clear(furniture);
 
+        MixingBowlAging.forget(furniture);
+
         MixingBowlAnimation.clearAnimating(furniture);
 
         markDirty(furniture);
@@ -215,6 +217,8 @@ public class MixingBowlHandler implements Listener {
         }
 
         MixingBowlState.clear(furniture);
+
+        MixingBowlAging.forget(furniture);
 
     }
 
@@ -514,6 +518,10 @@ public class MixingBowlHandler implements Listener {
 
         MixingBowlState.setStage(furniture, MixingBowlStage.DOUGH_READY);
 
+        MixingBowlState.setDoughReadyAt(furniture, System.currentTimeMillis());
+
+        MixingBowlAging.forget(furniture);
+
         markDirty(furniture);
 
     }
@@ -601,8 +609,13 @@ public class MixingBowlHandler implements Listener {
 
         DoughMixinRules.applyDoughTags(dough, hasSugar, fruitOrigins);
         CompositionApplier.apply(dough, composed);
+        MixingBowlAging.applyElapsedRising(dough, MixingBowlState.getDoughReadyAt(furniture), System.currentTimeMillis());
 
-        return ItemBuilder.buildComposedWithQuality(dough, quality);
+        ItemStack built = ItemBuilder.buildComposedWithQuality(dough, quality);
+        if (built == null || built.getType() == Material.DIRT) {
+            return null;
+        }
+        return built;
 
     }
 
